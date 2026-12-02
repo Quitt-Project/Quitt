@@ -2,7 +2,21 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { useState } from 'react';
-import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  Alert,
+  Image,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { createEntry } from '@/api/entries';
+import { ApiError } from '@/api/client';
+import type { EntryFormData } from '@/components/EntryForm';
+import { useAuth } from '@/context/AuthContext';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import EntryForm from '@/components/EntryForm';
@@ -19,6 +33,9 @@ export default function CaptureScreen() {
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [lastPhotoUri, setLastPhotoUri] = useState<string | undefined>(undefined);
   const [preview, setPreview] = useState<Attachment | null>(null);
+  const { token } = useAuth();
+  const [saving, setSaving] = useState(false);
+  const [fromKey, setFromKey] = useState(0);
 
   if (photoUri && photoUri !== lastPhotoUri) {
     setLastPhotoUri(photoUri);
@@ -31,6 +48,26 @@ export default function CaptureScreen() {
 
   const removeAttachment = (uri: string) => {
     setAttachments((current) => current.filter((attachment) => attachment.uri !== uri));
+  };
+
+  const handleSave = async (data: EntryFormData) => {
+    if (!token) return;
+    setSaving(true);
+    try {
+      await createEntry(token, data);
+      setAttachments([]);
+      setFromKey((key) => key + 1);
+      AccessibilityInfo.announceForAccessibility('Beleg gespeichert');
+      Alert.alert('Gespeichert', 'Dein Beleg wurde gespeichert.');
+    } catch (error) {
+      const message =
+        error instanceof ApiError && error.status === 0
+          ? 'Der Server ist nicht erreichbar. Prüf deine Verbindung.'
+          : 'Der Beleg konnte nicht gespeichert werden. Bitte versuche es nochmal.';
+      Alert.alert('Fehler', message);
+    } finally {
+      setSaving(false);
+    }
   };
 
   const openCamera = () => router.push('/scan');
@@ -121,7 +158,7 @@ export default function CaptureScreen() {
             : 'Fotos oder Dateien werden als Nachweis gespeichert.'}
         </Text>
 
-        <EntryForm onSubmit={(data) => console.log({ ...data, attachments })} />
+        <EntryForm key={fromKey} onSubmit={handleSave} saving={saving} />
       </ScrollView>
 
       <Modal
