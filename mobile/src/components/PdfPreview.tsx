@@ -23,11 +23,12 @@ export default function PdfPreview({ uri, interactive = false }: Props) {
     <View style={styles.container} pointerEvents={interactive ? 'auto' : 'none'}>
       <WebView
         source={{ uri }}
-        originWhitelist={['*']}
+        originWhitelist={['file://*']}
         allowingReadAccessToURL={folder}
         allowFileAccess
         scrollEnabled={interactive}
         style={styles.webview}
+        onShouldStartLoadWithRequest={(request) => request.url.startsWith('file://')}
       />
     </View>
   );
