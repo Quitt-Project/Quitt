@@ -128,7 +128,7 @@ export default function CaptureScreen() {
                 </Pressable>
                 <Pressable
                   style={styles.removeButton}
-                  hitSlop={8}
+                  hitSlop={4}
                   onPress={() => removeAttachment(attachment.uri)}
                   accessibilityRole="button"
                   accessibilityLabel={`Anhang ${index + 1} entfernen`}
@@ -265,10 +265,10 @@ const styles = StyleSheet.create({
   },
   removeButton: {
     position: 'absolute',
-    top: 4,
-    right: 4,
-    width: 30,
-    height: 30,
+    top: 6,
+    right: 6,
+    width: 36,
+    height: 36,
     borderRadius: 18,
     backgroundColor: 'rgba(0,0,0,0.6)',
     alignItems: 'center',
