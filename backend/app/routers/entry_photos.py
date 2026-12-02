@@ -1,0 +1,169 @@
+from pathlib import Path
+from typing import Annotated
+
+from fastapi import APIRouter, File, HTTPException, UploadFile, status
+from fastapi.responses import FileResponse
+from sqlalchemy.exc import SQLAlchemyError
+from sqlmodel import select
+
+from app.database import SessionDependency
+from app.dependencies import CurrentUserDependency
+from app.models import EntryPhoto
+from app.photo_storage import delete_photo_file, save_photo, validate_photo
+from app.routers.entries import get_own_entry_or_404
+from app.schemas.entry_photo import EntryPhotoResponse
+
+router = APIRouter(
+    prefix="/entries/{entry_id}/photos",
+    tags=["entry photos"],
+)
+
+PhotoUpload = Annotated[
+    UploadFile,
+    File(...),  # "..." bedeutet so viel wie File ist ein Pflichtfeld
+]
+
+
+@router.post(
+    "",
+    response_model=EntryPhotoResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_photo(
+    entry_id: int,
+    photo: PhotoUpload,
+    session: SessionDependency,
+    current_user: CurrentUserDependency,
+):
+    entry = get_own_entry_or_404(
+        session,
+        entry_id,
+        current_user,
+    )
+
+    if entry.kind != "receipt":
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Photos can only be uploaded for receipt entries",
+        )
+
+    content = await validate_photo(photo)
+
+    file_path = save_photo(
+        content,
+        photo.content_type,
+    )
+
+    entry_photo = EntryPhoto(
+        entry_id=entry.id,
+        file_path=file_path,
+        content_type=photo.content_type,
+    )
+
+    try:
+        session.add(entry_photo)
+        session.commit()
+        session.refresh(entry_photo)
+    except SQLAlchemyError:
+        session.rollback()
+        delete_photo_file(file_path)
+        raise
+
+    return entry_photo
+
+
+@router.get(
+    "",
+    response_model=list[EntryPhotoResponse],
+)
+def list_photos(
+    entry_id: int,
+    session: SessionDependency,
+    current_user: CurrentUserDependency,
+):
+    get_own_entry_or_404(
+        session,
+        entry_id,
+        current_user,
+    )
+
+    photos = session.exec(
+        select(EntryPhoto).where(EntryPhoto.entry_id == entry_id)
+    ).all()
+
+    return photos
+
+
+@router.get("/{photo_id}")
+def get_photo(
+    entry_id: int,
+    photo_id: int,
+    session: SessionDependency,
+    current_user: CurrentUserDependency,
+):
+    get_own_entry_or_404(
+        session,
+        entry_id,
+        current_user,
+    )
+
+    photo = session.exec(
+        select(EntryPhoto).where(
+            EntryPhoto.id == photo_id,
+            EntryPhoto.entry_id == entry_id,
+        )
+    ).first()
+
+    if photo is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Photo not found",
+        )
+
+    file_path = Path(photo.file_path)
+
+    if not file_path.is_file():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Photo not found",
+        )
+
+    return FileResponse(
+        path=file_path,
+        media_type=photo.content_type,
+    )
+
+
+@router.delete(
+    "/{photo_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def delete_photo(
+    entry_id: int,
+    photo_id: int,
+    session: SessionDependency,
+    current_user: CurrentUserDependency,
+):
+    get_own_entry_or_404(
+        session,
+        entry_id,
+        current_user,
+    )
+
+    photo = session.exec(
+        select(EntryPhoto).where(
+            EntryPhoto.id == photo_id,
+            EntryPhoto.entry_id == entry_id,
+        )
+    ).first()
+
+    if photo is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Photo not found",
+        )
+
+    delete_photo_file(photo.file_path)
+
+    session.delete(photo)
+    session.commit()
