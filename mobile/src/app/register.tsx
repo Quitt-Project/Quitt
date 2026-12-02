@@ -151,7 +151,7 @@ export default function RegisterScreen() {
               value={email}
               onChangeText={setEmail}
               placeholder="name@beispiel.de"
-              placeholderTextColor="#52525B"
+              placeholderTextColor="#71717A"
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
