@@ -37,12 +37,12 @@ export default function TabLayout() {
         name="scan-button"
         options={{
           tabBarLabel: '',
-          tabBarAccessibilityLabel: 'Beleg scannen',
+          tabBarAccessibilityLabel: 'Beleg erfassen',
           tabBarButton: (props) => (
             <PlatformPressable
               {...props}
               accessibilityRole="button"
-              accessibilityLabel="Beleg scannen"
+              accessibilityLabel="Beleg erfassen"
               accessibilityHint="Öffnet Beleg erfassen mit Foto und Formular"
             />
           ),
