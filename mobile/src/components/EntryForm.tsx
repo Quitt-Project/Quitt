@@ -1,6 +1,17 @@
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useState } from 'react';
-import { Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from 'react-native';
+
+const MAX_FONT_SCALE = 2;
 
 export type EntryFormData = {
   amount: number; // in Cent
@@ -50,6 +61,8 @@ export default function EntryForm({ onSubmit }: Props) {
   const [showIosPicker, setShowIosPicker] = useState(false);
   const [category, setCategory] = useState<CategoryKey>('uncategorized');
   const [note, setNote] = useState('');
+  const { fontScale } = useWindowDimensions();
+  const stackFields = fontScale > 1.3;
 
   const openDatePicker = () => {
     if (Platform.OS === 'android') {
@@ -83,12 +96,14 @@ export default function EntryForm({ onSubmit }: Props) {
 
   return (
     <View style={styles.container}>
-      <View style={styles.row}>
+      <View style={[styles.row, stackFields && styles.rowStacked]}>
         <View style={styles.col}>
           <Text style={styles.label}>Betrag (€)</Text>
           <TextInput
             style={[styles.input, amountError ? styles.inputError : null]}
             placeholder="0,00"
+            placeholderTextColor="#71717A"
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
             value={amountText}
             onChangeText={setAmountText}
             keyboardType="decimal-pad"
@@ -103,7 +118,9 @@ export default function EntryForm({ onSubmit }: Props) {
             accessibilityRole="button"
             accessibilityLabel={`Datum, ${formatDate(date)}. Zum Ändern tippen`}
           >
-            <Text style={styles.inputText}>{formatDate(date)}</Text>
+            <Text style={styles.inputText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+              {formatDate(date)}
+            </Text>
           </Pressable>
         </View>
       </View>
@@ -172,8 +189,11 @@ export default function EntryForm({ onSubmit }: Props) {
         value={note}
         onChangeText={setNote}
         placeholder="z. B. Wirtschaftskunde Buch"
+        placeholderTextColor="#71717A"
+        maxFontSizeMultiplier={MAX_FONT_SCALE}
         maxLength={200}
         multiline
+        scrollEnabled={false}
         accessibilityLabel="Beschreibung, optional"
       />
 
@@ -187,6 +207,7 @@ export default function EntryForm({ onSubmit }: Props) {
 const styles = StyleSheet.create({
   container: { gap: 8 },
   row: { flexDirection: 'row', gap: 12 },
+  rowStacked: { flexDirection: 'column' },
   col: { flex: 1, gap: 6 },
   label: { fontSize: 14, fontWeight: '600' },
   input: {
@@ -194,10 +215,12 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: '#18181B',
     paddingHorizontal: 12,
+    paddingVertical: 10,
     fontSize: 16,
+    color: '#18181B',
     justifyContent: 'center',
   },
-  inputText: { fontSize: 16 },
+  inputText: { fontSize: 16, color: '#18181B' },
   sheetBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' },
   sheet: { backgroundColor: '#FFFFFF', padding: 16, paddingBottom: 32, gap: 8 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
@@ -223,6 +246,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  noteInput: { minHeight: 48, paddingVertical: 12, textAlignVertical: 'top' },
+  noteInput: { minHeight: 80, textAlignVertical: 'top' },
   buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
 });
