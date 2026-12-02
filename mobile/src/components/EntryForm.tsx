@@ -1,6 +1,7 @@
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useState } from 'react';
 import {
+  AccessibilityInfo,
   Modal,
   Platform,
   Pressable,
@@ -39,7 +40,7 @@ type CategoryKey = (typeof CATEGORIES)[number]['key'];
 // "19,99" -> 1999, "5" -> 500. Gibt null zurück, wenn die Eingabe ungültig ist.
 export function parseEuroToCents(input: string): number | null {
   const normalized = input.trim().replace(',', '.');
-  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) {
+  if (!/^\d{1,7}(\.\d{1,2})?$/.test(normalized)) {
     return null;
   }
   return Math.round(Number(normalized) * 100);
@@ -83,7 +84,9 @@ export default function EntryForm({ onSubmit, saving = false }: Props) {
   const handleSubmit = () => {
     const cents = parseEuroToCents(amountText);
     if (cents === null || cents <= 0) {
-      setAmountError('Bitte einen gültigen Betrag eingeben, z. B. 19,99');
+      const message = 'Bitte einen Betrag bis 9.999.999,99 € eingeben, z. B. 19,99';
+      setAmountError(message);
+      AccessibilityInfo.announceForAccessibility(message);
       return;
     }
     setAmountError(null);
@@ -125,8 +128,11 @@ export default function EntryForm({ onSubmit, saving = false }: Props) {
           </Pressable>
         </View>
       </View>
-      {amountError && <Text style={styles.error}>{amountError}</Text>}
-
+      {amountError && (
+        <Text style={styles.error} accessibilityLiveRegion="polite">
+          {amountError}
+        </Text>
+      )}
       <Modal
         visible={showIosPicker}
         transparent
@@ -173,7 +179,7 @@ export default function EntryForm({ onSubmit, saving = false }: Props) {
                 selected && styles.chipSelected,
               ]}
               accessibilityRole="radio"
-              accessibilityState={{ selected }}
+              accessibilityState={{ checked: selected }}
               accessibilityLabel={item.label}
             >
               <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
@@ -196,6 +202,7 @@ export default function EntryForm({ onSubmit, saving = false }: Props) {
         multiline
         scrollEnabled={false}
         accessibilityLabel="Beschreibung, optional"
+        accessibilityHint={amountError ?? undefined}
       />
 
       <Pressable

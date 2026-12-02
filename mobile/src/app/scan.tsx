@@ -33,6 +33,7 @@ export default function ScanScreen() {
   const [cameraReady, setCameraReady] = useState(false);
   const [isTaking, setIsTaking] = useState(false);
 
+  // Re-check the camera permission when the user comes back from the settings.
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
@@ -228,9 +229,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#000000',
-  },
-  closeText: {
-    color: '#FFFFFF',
   },
   permissionBox: {
     flex: 1,
