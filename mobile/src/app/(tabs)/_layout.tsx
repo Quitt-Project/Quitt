@@ -43,7 +43,7 @@ export default function TabLayout() {
               {...props}
               accessibilityRole="button"
               accessibilityLabel="Beleg scannen"
-              accessibilityHint="Öffnet die Kamera, um einen Beleg zu fotografieren"
+              accessibilityHint="Öffnet Beleg erfassen mit Foto und Formular"
             />
           ),
           tabBarIcon: () => (
