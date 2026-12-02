@@ -122,6 +122,7 @@ export default function RegisterScreen() {
             <TextInput
               style={styles.input}
               accessibilityLabel="Name"
+              accessibilityHint={nameError ?? undefined}
               value={name}
               onChangeText={setName}
               autoCapitalize="words"
@@ -132,7 +133,7 @@ export default function RegisterScreen() {
               onSubmitEditing={() => emailRef.current?.focus()}
             />
             {nameError && (
-              <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">
+              <Text style={styles.error} accessibilityRole="alert">
                 {nameError}
               </Text>
             )}
@@ -146,9 +147,11 @@ export default function RegisterScreen() {
               ref={emailRef}
               style={styles.input}
               accessibilityLabel="E-Mail"
+              accessibilityHint={emailError ?? undefined}
               value={email}
               onChangeText={setEmail}
               placeholder="name@beispiel.de"
+              placeholderTextColor="#52525B"
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
@@ -159,7 +162,7 @@ export default function RegisterScreen() {
               onSubmitEditing={() => passwordRef.current?.focus()}
             />
             {emailError && (
-              <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">
+              <Text style={styles.error} accessibilityRole="alert">
                 {emailError}
               </Text>
             )}
@@ -178,7 +181,7 @@ export default function RegisterScreen() {
               ref={passwordRef}
               style={styles.input}
               accessibilityLabel="Passwort"
-              accessibilityHint={`${PASSWORD_MIN} bis ${PASSWORD_MAX} Zeichen`}
+              accessibilityHint={passwordError ?? `${PASSWORD_MIN} bis ${PASSWORD_MAX} Zeichen`}
               value={password}
               onChangeText={setPassword}
               secureTextEntry
@@ -189,14 +192,14 @@ export default function RegisterScreen() {
               onSubmitEditing={handleRegister}
             />
             {passwordError && (
-              <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">
+              <Text style={styles.error} accessibilityRole="alert">
                 {passwordError}
               </Text>
             )}
           </View>
 
           {error && (
-            <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">
+            <Text style={styles.error} accessibilityRole="alert">
               {error}
             </Text>
           )}

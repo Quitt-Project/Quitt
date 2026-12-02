@@ -100,9 +100,11 @@ export default function LoginScreen() {
             <TextInput
               style={styles.input}
               accessibilityLabel="E-Mail"
+              accessibilityHint={emailError ?? undefined}
               value={email}
               onChangeText={setEmail}
               placeholder="name@beispiel.de"
+              placeholderTextColor="#52525B"
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
@@ -113,7 +115,7 @@ export default function LoginScreen() {
               onSubmitEditing={() => passwordRef.current?.focus()}
             />
             {emailError && (
-              <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">
+              <Text style={styles.error} accessibilityRole="alert">
                 {emailError}
               </Text>
             )}
@@ -127,6 +129,7 @@ export default function LoginScreen() {
               ref={passwordRef}
               style={styles.input}
               accessibilityLabel="Passwort"
+              accessibilityHint={passwordError ?? undefined}
               value={password}
               onChangeText={setPassword}
               secureTextEntry
@@ -137,14 +140,14 @@ export default function LoginScreen() {
               onSubmitEditing={handleLogin}
             />
             {passwordError && (
-              <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">
+              <Text style={styles.error} accessibilityRole="alert">
                 {passwordError}
               </Text>
             )}
           </View>
 
           {error && (
-            <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">
+            <Text style={styles.error} accessibilityRole="alert">
               {error}
             </Text>
           )}
