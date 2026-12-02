@@ -85,7 +85,7 @@ export default function EntryForm({ onSubmit }: Props) {
     if (cents === null || cents <= 0) {
       const message = 'Bitte einen Betrag bis 9.999.999,99 € eingeben, z. B. 19,99';
       setAmountError(message);
-      AccessibilityInfo.announceForAccessibility(message);
+      if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(message);
       return;
     }
     setAmountError(null);
@@ -111,6 +111,7 @@ export default function EntryForm({ onSubmit }: Props) {
             onChangeText={setAmountText}
             keyboardType="decimal-pad"
             accessibilityLabel="Betrag in Euro"
+            accessibilityHint={amountError ?? undefined}
           />
         </View>
         <View style={styles.col}>
@@ -201,7 +202,6 @@ export default function EntryForm({ onSubmit }: Props) {
         multiline
         scrollEnabled={false}
         accessibilityLabel="Beschreibung, optional"
-        accessibilityHint={amountError ?? undefined}
       />
 
       <Pressable style={styles.button} onPress={handleSubmit} accessibilityRole="button">
