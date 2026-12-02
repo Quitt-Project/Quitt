@@ -17,6 +17,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import PdfPreview from '@/components/PdfPreview';
+
 const FLASH_ICON = { off: 'flash-off', auto: 'flash-outline', on: 'flash' } as const;
 const NEXT_FLASH = { off: 'auto', auto: 'on', on: 'off' } as const;
 
@@ -31,7 +33,6 @@ export default function ScanScreen() {
   const [cameraReady, setCameraReady] = useState(false);
   const [isTaking, setIsTaking] = useState(false);
 
-  // Re-check the camera permission when the user comes back from the settings.
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
@@ -113,9 +114,18 @@ export default function ScanScreen() {
     return (
       <View style={styles.container}>
         {pdfName ? (
-          <View style={styles.pdfPreview}>
-            <Ionicons name="document-text-outline" size={80} color="#FFFFFF" />
-            <Text style={styles.closeText}>{pdfName}</Text>
+          <View
+            style={[
+              styles.pdfPreview,
+              { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 96 },
+            ]}
+          >
+            <Text style={styles.pdfName} numberOfLines={1}>
+              {pdfName}
+            </Text>
+            <View style={styles.pdfPage}>
+              <PdfPreview uri={image} interactive />
+            </View>
           </View>
         ) : (
           <Image source={{ uri: image }} style={styles.preview} resizeMode="contain" />
@@ -127,7 +137,12 @@ export default function ScanScreen() {
           </Pressable>
           <Pressable
             style={[styles.actionButton, styles.primaryButton]}
-            onPress={() => router.back()}
+            onPress={() =>
+              router.dismissTo({
+                pathname: '/scan-button',
+                params: { photoUri: image, pdfName: pdfName ?? '' },
+              })
+            }
           >
             <Text style={[styles.actionText, styles.primaryText]}>Verwenden</Text>
           </Pressable>
@@ -276,9 +291,17 @@ const styles = StyleSheet.create({
   },
   pdfPreview: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
+    gap: 8,
+  },
+  pdfName: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    paddingHorizontal: 16,
+  },
+  pdfPage: {
+    flex: 1,
+    marginHorizontal: 8,
+    backgroundColor: '#FFFFFF',
   },
   actionButton: {
     paddingVertical: 12,

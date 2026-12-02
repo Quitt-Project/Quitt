@@ -1,0 +1,228 @@
+import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
+import { useState } from 'react';
+import { Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+
+export type EntryFormData = {
+  amount: number; // in Cent
+  entry_date: string; // 'YYYY-MM-DD'
+  category: string;
+  note: string | null;
+};
+
+type Props = {
+  onSubmit: (data: EntryFormData) => void;
+};
+
+export const CATEGORIES = [
+  { key: 'work_equipment', label: 'Arbeitsmittel' },
+  { key: 'literature', label: 'Fachliteratur' },
+  { key: 'training', label: 'Fortbildung' },
+  { key: 'trips', label: 'Fahrten' },
+  { key: 'other', label: 'Sonstiges' },
+  { key: 'uncategorized', label: 'Ohne Kategorie' },
+] as const;
+
+type CategoryKey = (typeof CATEGORIES)[number]['key'];
+
+// "19,99" -> 1999, "5" -> 500. Gibt null zurück, wenn die Eingabe ungültig ist.
+export function parseEuroToCents(input: string): number | null {
+  const normalized = input.trim().replace(',', '.');
+  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) {
+    return null;
+  }
+  return Math.round(Number(normalized) * 100);
+}
+
+export function formatDate(date: Date): string {
+  return date.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
+export function toISODate(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+export default function EntryForm({ onSubmit }: Props) {
+  const [amountText, setAmountText] = useState('');
+  const [amountError, setAmountError] = useState<string | null>(null);
+  const [date, setDate] = useState(new Date());
+  const [showIosPicker, setShowIosPicker] = useState(false);
+  const [category, setCategory] = useState<CategoryKey>('uncategorized');
+  const [note, setNote] = useState('');
+
+  const openDatePicker = () => {
+    if (Platform.OS === 'android') {
+      DateTimePickerAndroid.open({
+        value: date,
+        mode: 'date',
+        maximumDate: new Date(),
+        onChange: (event, selectedDate) => {
+          if (event.type === 'set' && selectedDate) setDate(selectedDate);
+        },
+      });
+    } else {
+      setShowIosPicker(true);
+    }
+  };
+
+  const handleSubmit = () => {
+    const cents = parseEuroToCents(amountText);
+    if (cents === null || cents <= 0) {
+      setAmountError('Bitte einen gültigen Betrag eingeben, z. B. 19,99');
+      return;
+    }
+    setAmountError(null);
+    onSubmit({
+      amount: cents,
+      entry_date: toISODate(date),
+      category,
+      note: note.trim() === '' ? null : note.trim(),
+    });
+  };
+
+  return (
+    <View style={styles.container}>
+      <View style={styles.row}>
+        <View style={styles.col}>
+          <Text style={styles.label}>Betrag (€)</Text>
+          <TextInput
+            style={[styles.input, amountError ? styles.inputError : null]}
+            placeholder="0,00"
+            value={amountText}
+            onChangeText={setAmountText}
+            keyboardType="decimal-pad"
+            accessibilityLabel="Betrag in Euro"
+          />
+        </View>
+        <View style={styles.col}>
+          <Text style={styles.label}>Datum</Text>
+          <Pressable
+            style={styles.input}
+            onPress={openDatePicker}
+            accessibilityRole="button"
+            accessibilityLabel={`Datum, ${formatDate(date)}. Zum Ändern tippen`}
+          >
+            <Text style={styles.inputText}>{formatDate(date)}</Text>
+          </Pressable>
+        </View>
+      </View>
+      {amountError && <Text style={styles.error}>{amountError}</Text>}
+
+      <Modal
+        visible={showIosPicker}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowIosPicker(false)}
+      >
+        <View style={styles.sheetBackdrop}>
+          <View style={styles.sheet}>
+            <DateTimePicker
+              value={date}
+              mode="date"
+              display="inline"
+              themeVariant="light"
+              accentColor="#18181B"
+              locale="de-DE"
+              maximumDate={new Date()}
+              onChange={(_, selectedDate) => {
+                if (selectedDate) setDate(selectedDate);
+              }}
+            />
+            <Pressable
+              style={styles.button}
+              onPress={() => setShowIosPicker(false)}
+              accessibilityRole="button"
+            >
+              <Text style={styles.buttonText}>Fertig</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      <Text style={styles.label}>Kategorie</Text>
+      <View style={styles.grid} accessibilityRole="radiogroup">
+        {CATEGORIES.map((item) => {
+          const selected = category === item.key;
+          const isNone = item.key === 'uncategorized';
+          return (
+            <Pressable
+              key={item.key}
+              onPress={() => setCategory(item.key)}
+              style={[
+                styles.chip,
+                isNone && !selected && styles.chipNone,
+                selected && styles.chipSelected,
+              ]}
+              accessibilityRole="radio"
+              accessibilityState={{ selected }}
+              accessibilityLabel={item.label}
+            >
+              <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
+                {item.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <Text style={styles.label}>Beschreibung (optional)</Text>
+      <TextInput
+        style={[styles.input, styles.noteInput]}
+        value={note}
+        onChangeText={setNote}
+        placeholder="z. B. Wirtschaftskunde Buch"
+        maxLength={200}
+        multiline
+        accessibilityLabel="Beschreibung, optional"
+      />
+
+      <Pressable style={styles.button} onPress={handleSubmit} accessibilityRole="button">
+        <Text style={styles.buttonText}>Beleg speichern</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { gap: 8 },
+  row: { flexDirection: 'row', gap: 12 },
+  col: { flex: 1, gap: 6 },
+  label: { fontSize: 14, fontWeight: '600' },
+  input: {
+    minHeight: 48,
+    borderWidth: 2,
+    borderColor: '#18181B',
+    paddingHorizontal: 12,
+    fontSize: 16,
+    justifyContent: 'center',
+  },
+  inputText: { fontSize: 16 },
+  sheetBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' },
+  sheet: { backgroundColor: '#FFFFFF', padding: 16, paddingBottom: 32, gap: 8 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    width: '48.5%',
+    minHeight: 48,
+    borderWidth: 2,
+    borderColor: '#18181B',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
+  chipNone: { borderStyle: 'dashed' },
+  chipSelected: { backgroundColor: '#18181B' },
+  chipText: { fontSize: 16, fontWeight: '600', color: '#18181B', textAlign: 'center' },
+  chipTextSelected: { color: '#FFFFFF' },
+  inputError: { borderColor: '#DC2626' },
+  error: { color: '#DC2626', fontSize: 14 },
+  button: {
+    minHeight: 56,
+    marginTop: 16,
+    backgroundColor: '#18181B',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  noteInput: { minHeight: 48, paddingVertical: 12, textAlignVertical: 'top' },
+  buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
+});

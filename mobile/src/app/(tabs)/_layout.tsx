@@ -1,10 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Tabs, useRouter } from 'expo-router';
+import { Tabs } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 export default function TabLayout() {
-  const router = useRouter();
-
   return (
     <Tabs
       screenOptions={{
@@ -41,12 +39,6 @@ export default function TabLayout() {
               <Ionicons name="camera-outline" size={28} color="#FFFFFF" />
             </View>
           ),
-        }}
-        listeners={{
-          tabPress: (e) => {
-            e.preventDefault();
-            router.push('/scan');
-          },
         }}
       />
       <Tabs.Screen
