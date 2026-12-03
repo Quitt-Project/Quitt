@@ -102,7 +102,10 @@ export default function LoginScreen() {
               accessibilityLabel="E-Mail"
               accessibilityHint={emailError ?? undefined}
               value={email}
-              onChangeText={setEmail}
+              onChangeText={(value) => {
+                setEmail(value);
+                if (emailError) setEmailError(null);
+              }}
               placeholder="name@beispiel.de"
               placeholderTextColor="#71717A"
               keyboardType="email-address"
@@ -131,7 +134,10 @@ export default function LoginScreen() {
               accessibilityLabel="Passwort"
               accessibilityHint={passwordError ?? undefined}
               value={password}
-              onChangeText={setPassword}
+              onChangeText={(value) => {
+                setPassword(value);
+                if (passwordError) setPasswordError(null);
+              }}
               secureTextEntry
               autoCapitalize="none"
               autoComplete="password"

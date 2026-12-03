@@ -124,7 +124,10 @@ export default function RegisterScreen() {
               accessibilityLabel="Name"
               accessibilityHint={nameError ?? undefined}
               value={name}
-              onChangeText={setName}
+              onChangeText={(value) => {
+                setName(value);
+                if (nameError) setNameError(null);
+              }}
               autoCapitalize="words"
               autoComplete="name"
               textContentType="name"
@@ -149,7 +152,10 @@ export default function RegisterScreen() {
               accessibilityLabel="E-Mail"
               accessibilityHint={emailError ?? undefined}
               value={email}
-              onChangeText={setEmail}
+              onChangeText={(value) => {
+                setEmail(value);
+                if (emailError) setEmailError(null);
+              }}
               placeholder="name@beispiel.de"
               placeholderTextColor="#71717A"
               keyboardType="email-address"
@@ -183,7 +189,10 @@ export default function RegisterScreen() {
               accessibilityLabel="Passwort"
               accessibilityHint={passwordError ?? `${PASSWORD_MIN} bis ${PASSWORD_MAX} Zeichen`}
               value={password}
-              onChangeText={setPassword}
+              onChangeText={(value) => {
+                setPassword(value);
+                if (passwordError) setPasswordError(null);
+              }}
               secureTextEntry
               autoCapitalize="none"
               autoComplete="new-password"
