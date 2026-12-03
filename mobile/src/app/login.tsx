@@ -1,10 +1,11 @@
 import { Link } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -14,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError } from '@/api/client';
 import { useAuth } from '@/context/AuthContext';
+import { announce } from '@/utils/accessibility';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -33,6 +35,10 @@ function getErrorMessage(error: unknown): string {
 export default function LoginScreen() {
   const { signIn } = useAuth();
   const insets = useSafeAreaInsets();
+  const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
+
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -41,25 +47,30 @@ export default function LoginScreen() {
 
   const handleLogin = async () => {
     const trimmedEmail = email.trim();
+    setEmailError(null);
+    setPasswordError(null);
+    setError(null);
 
-    // Client-side validation before calling the API
     if (!EMAIL_PATTERN.test(trimmedEmail)) {
-      setError('Bitte gib eine gültige E-Mail-Adresse ein.');
+      const message = 'Bitte gib eine gültige E-Mail-Adresse ein.';
+      setEmailError(message);
+      announce(message);
       return;
     }
     if (password.length === 0) {
-      setError('Bitte gib dein Passwort ein.');
+      const message = 'Bitte gib dein Passwort ein.';
+      setPasswordError(message);
+      announce(message);
       return;
     }
 
-    setError(null);
     setIsSubmitting(true);
-
     try {
       await signIn(trimmedEmail, password);
-      // No navigation here: _layout.tsx switches to the tabs when user is set
     } catch (err) {
-      setError(getErrorMessage(err));
+      const message = getErrorMessage(err);
+      setError(message);
+      announce(message);
     } finally {
       setIsSubmitting(false);
     }
@@ -70,44 +81,82 @@ export default function LoginScreen() {
       style={styles.flex}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <View
-        style={[
+      <ScrollView
+        contentContainerStyle={[
           styles.container,
           { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 16 },
         ]}
+        keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.title}>Anmelden</Text>
+        <Text style={styles.title} accessibilityRole="header">
+          Anmelden
+        </Text>
 
         <View style={styles.form}>
           <View style={styles.field}>
-            <Text style={styles.label}>E-Mail</Text>
+            <Text style={styles.label} accessibilityElementsHidden importantForAccessibility="no">
+              E-Mail
+            </Text>
             <TextInput
               style={styles.input}
+              accessibilityLabel="E-Mail"
+              accessibilityHint={emailError ?? undefined}
               value={email}
-              onChangeText={setEmail}
+              onChangeText={(value) => {
+                setEmail(value);
+                if (emailError) setEmailError(null);
+              }}
               placeholder="name@beispiel.de"
+              placeholderTextColor="#71717A"
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
               autoComplete="email"
               textContentType="emailAddress"
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => passwordRef.current?.focus()}
             />
+            {emailError && (
+              <Text style={styles.error} accessibilityRole="alert">
+                {emailError}
+              </Text>
+            )}
           </View>
 
           <View style={styles.field}>
-            <Text style={styles.label}>Passwort</Text>
+            <Text style={styles.label} accessibilityElementsHidden importantForAccessibility="no">
+              Passwort
+            </Text>
             <TextInput
+              ref={passwordRef}
               style={styles.input}
+              accessibilityLabel="Passwort"
+              accessibilityHint={passwordError ?? undefined}
               value={password}
-              onChangeText={setPassword}
+              onChangeText={(value) => {
+                setPassword(value);
+                if (passwordError) setPasswordError(null);
+              }}
               secureTextEntry
               autoCapitalize="none"
               autoComplete="password"
               textContentType="password"
+              returnKeyType="done"
+              onSubmitEditing={handleLogin}
             />
+            {passwordError && (
+              <Text style={styles.error} accessibilityRole="alert">
+                {passwordError}
+              </Text>
+            )}
           </View>
 
-          {error && <Text style={styles.error}>{error}</Text>}
+          {error && (
+            <Text style={styles.error} accessibilityRole="alert">
+              {error}
+            </Text>
+          )}
         </View>
 
         <View style={styles.spacer} />
@@ -117,6 +166,8 @@ export default function LoginScreen() {
           onPress={handleLogin}
           disabled={isSubmitting}
           accessibilityRole="button"
+          accessibilityLabel={isSubmitting ? 'Anmeldung läuft' : 'Anmelden'}
+          accessibilityState={{ busy: isSubmitting }}
         >
           {isSubmitting ? (
             <ActivityIndicator color="#FFFFFF" />
@@ -125,13 +176,15 @@ export default function LoginScreen() {
           )}
         </Pressable>
 
-        <Text style={styles.switchText}>
-          Noch kein Konto?{' '}
-          <Link href="/register" style={styles.switchLink}>
-            Registrieren
+        <View style={styles.switchRow}>
+          <Text style={styles.switchText}>Noch kein Konto?</Text>
+          <Link href="/register" asChild>
+            <Pressable accessibilityRole="link" style={styles.switchLinkButton}>
+              <Text style={styles.switchLink}>Registrieren</Text>
+            </Pressable>
           </Link>
-        </Text>
-      </View>
+        </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
@@ -142,7 +195,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
   },
   container: {
-    flex: 1,
+    flexGrow: 1,
     paddingHorizontal: 24,
     gap: 28,
   },
@@ -164,8 +217,9 @@ const styles = StyleSheet.create({
     color: '#18181B',
   },
   input: {
-    height: 48,
+    minHeight: 48,
     paddingHorizontal: 14,
+    paddingVertical: 10,
     borderWidth: 1.5,
     borderColor: '#18181B',
     fontSize: 16,
@@ -180,7 +234,8 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
   button: {
-    height: 52,
+    minHeight: 52,
+    paddingVertical: 12,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#18181B',
@@ -193,12 +248,25 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#FFFFFF',
   },
+  switchRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
   switchText: {
     textAlign: 'center',
     fontSize: 14,
     color: '#52525B',
   },
+  switchLinkButton: {
+    minWidth: 44,
+    minHeight: 44,
+    justifyContent: 'center',
+  },
   switchLink: {
+    fontSize: 14,
     fontWeight: '600',
     color: '#18181B',
   },
