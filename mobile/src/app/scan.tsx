@@ -264,9 +264,8 @@ export default function ScanScreen() {
         <Pressable
           style={styles.sideButton}
           onPress={() => router.back()}
-          accessibilityLabel="Blitz"
-          accessibilityValue={{ text: FLASH_LABEL[flash] }}
           accessibilityRole="button"
+          accessibilityLabel="Schließen"
           accessibilityHint="Schließt die Kamera ohne Foto"
         >
           <Ionicons name="close" size={30} color="#FFFFFF" />
@@ -277,7 +276,8 @@ export default function ScanScreen() {
           onPress={() => setFlash(NEXT_FLASH[flash])}
           disabled={!permission.granted}
           accessibilityRole="button"
-          accessibilityLabel={`Blitz: ${FLASH_LABEL[flash]}`}
+          accessibilityLabel="Blitz"
+          accessibilityValue={{ text: FLASH_LABEL[flash] }}
           accessibilityHint="Wechselt zwischen aus, automatisch und an"
         >
           <Ionicons name={FLASH_ICON[flash]} size={26} color="#FFFFFF" />
