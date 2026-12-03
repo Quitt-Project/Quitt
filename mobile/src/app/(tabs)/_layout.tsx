@@ -1,11 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Tabs, useRouter } from 'expo-router';
+import { Tabs } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { PlatformPressable } from 'expo-router/react-navigation';
 
 export default function TabLayout() {
-  const router = useRouter();
-
   return (
     <Tabs
       screenOptions={{
@@ -39,13 +37,13 @@ export default function TabLayout() {
         name="scan-button"
         options={{
           tabBarLabel: '',
-          tabBarAccessibilityLabel: 'Beleg scannen',
+          tabBarAccessibilityLabel: 'Beleg erfassen',
           tabBarButton: (props) => (
             <PlatformPressable
               {...props}
               accessibilityRole="button"
-              accessibilityLabel="Beleg scannen"
-              accessibilityHint="Öffnet die Kamera, um einen Beleg zu fotografieren"
+              accessibilityLabel="Beleg erfassen"
+              accessibilityHint="Öffnet Beleg erfassen mit Foto und Formular"
             />
           ),
           tabBarIcon: () => (
@@ -53,12 +51,6 @@ export default function TabLayout() {
               <Ionicons name="camera-outline" size={28} color="#FFFFFF" />
             </View>
           ),
-        }}
-        listeners={{
-          tabPress: (e) => {
-            e.preventDefault();
-            router.push('/scan');
-          },
         }}
       />
       <Tabs.Screen

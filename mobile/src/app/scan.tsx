@@ -17,11 +17,15 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import PdfPreview from '@/components/PdfPreview';
+import { useAttachments } from '@/context/attachments';
+
 const FLASH_ICON = { off: 'flash-off', auto: 'flash-outline', on: 'flash' } as const;
 const NEXT_FLASH = { off: 'auto', auto: 'on', on: 'off' } as const;
 
 export default function ScanScreen() {
   const router = useRouter();
+  const { addAttachment } = useAttachments();
   const [image, setImage] = useState<string | null>(null);
   const [permission, requestPermission, getPermission] = useCameraPermissions();
   const cameraRef = useRef<CameraView>(null);
@@ -113,21 +117,34 @@ export default function ScanScreen() {
     return (
       <View style={styles.container}>
         {pdfName ? (
-          <View style={styles.pdfPreview}>
-            <Ionicons name="document-text-outline" size={80} color="#FFFFFF" />
-            <Text style={styles.closeText}>{pdfName}</Text>
+          <View
+            style={[
+              styles.pdfPreview,
+              { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 96 },
+            ]}
+          >
+            <Text style={styles.pdfName} numberOfLines={1}>
+              {pdfName}
+            </Text>
+            <View style={styles.pdfPage}>
+              <PdfPreview uri={image} interactive />
+            </View>
           </View>
         ) : (
           <Image source={{ uri: image }} style={styles.preview} resizeMode="contain" />
         )}
 
         <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 16 }]}>
-          <Pressable style={styles.actionButton} onPress={retake}>
+          <Pressable style={styles.actionButton} onPress={retake} accessibilityRole="button">
             <Text style={styles.actionText}>Nochmal</Text>
           </Pressable>
           <Pressable
             style={[styles.actionButton, styles.primaryButton]}
-            onPress={() => router.back()}
+            accessibilityRole="button"
+            onPress={() => {
+              addAttachment({ uri: image, pdfName });
+              router.back();
+            }}
           >
             <Text style={[styles.actionText, styles.primaryText]}>Verwenden</Text>
           </Pressable>
@@ -152,7 +169,11 @@ export default function ScanScreen() {
           <Text style={styles.permissionText}>
             Quitt braucht Zugriff auf die Kamera, um Belege zu fotografieren.
           </Text>
-          <Pressable style={styles.actionButton} onPress={handlePermission}>
+          <Pressable
+            style={styles.actionButton}
+            onPress={handlePermission}
+            accessibilityRole="button"
+          >
             <Text style={styles.actionText}>
               {permission.canAskAgain ? 'Zugriff erlauben' : 'Einstellungen öffnen'}
             </Text>
@@ -214,9 +235,6 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#000000',
   },
-  closeText: {
-    color: '#FFFFFF',
-  },
   permissionBox: {
     flex: 1,
     alignItems: 'center',
@@ -276,9 +294,17 @@ const styles = StyleSheet.create({
   },
   pdfPreview: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
+    gap: 8,
+  },
+  pdfName: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    paddingHorizontal: 16,
+  },
+  pdfPage: {
+    flex: 1,
+    marginHorizontal: 8,
+    backgroundColor: '#FFFFFF',
   },
   actionButton: {
     paddingVertical: 12,
