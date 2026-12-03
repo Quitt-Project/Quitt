@@ -1,4 +1,5 @@
 import { Stack } from 'expo-router';
+import { AttachmentsProvider } from '@/context/attachments';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { OnboardingProvider, useOnboarding } from '@/context/onboarding';
 
@@ -35,7 +36,9 @@ export default function RootLayout() {
   return (
     <OnboardingProvider>
       <AuthProvider>
-        <RootNavigator />
+        <AttachmentsProvider>
+          <RootNavigator />
+        </AttachmentsProvider>
       </AuthProvider>
     </OnboardingProvider>
   );

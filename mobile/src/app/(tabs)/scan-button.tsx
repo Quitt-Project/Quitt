@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { useState } from 'react';
 import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -7,31 +7,13 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import EntryForm from '@/components/EntryForm';
 import PdfPreview from '@/components/PdfPreview';
-
-type Attachment = { uri: string; pdfName: string | null };
-
-const MAX_ATTACHMENTS = 10;
+import { type Attachment, MAX_ATTACHMENTS, useAttachments } from '@/context/attachments';
 
 export default function CaptureScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { photoUri, pdfName } = useLocalSearchParams<{ photoUri?: string; pdfName?: string }>();
-  const [attachments, setAttachments] = useState<Attachment[]>([]);
-  const [lastPhotoUri, setLastPhotoUri] = useState<string | undefined>(undefined);
+  const { attachments, removeAttachment } = useAttachments();
   const [preview, setPreview] = useState<Attachment | null>(null);
-
-  if (photoUri && photoUri !== lastPhotoUri) {
-    setLastPhotoUri(photoUri);
-    setAttachments((current) =>
-      current.some((attachment) => attachment.uri === photoUri)
-        ? current
-        : [...current, { uri: photoUri, pdfName: pdfName || null }],
-    );
-  }
-
-  const removeAttachment = (uri: string) => {
-    setAttachments((current) => current.filter((attachment) => attachment.uri !== uri));
-  };
 
   const openCamera = () => router.push('/scan');
 
