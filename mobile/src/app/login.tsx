@@ -167,7 +167,7 @@ export default function LoginScreen() {
           disabled={isSubmitting}
           accessibilityRole="button"
           accessibilityLabel={isSubmitting ? 'Anmeldung läuft' : 'Anmelden'}
-          accessibilityState={{ disabled: isSubmitting, busy: isSubmitting }}
+          accessibilityState={{ busy: isSubmitting }}
         >
           {isSubmitting ? (
             <ActivityIndicator color="#FFFFFF" />

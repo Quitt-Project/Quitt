@@ -222,7 +222,7 @@ export default function RegisterScreen() {
           disabled={isSubmitting}
           accessibilityRole="button"
           accessibilityLabel={isSubmitting ? 'Registrierung läuft' : 'Registrieren'}
-          accessibilityState={{ disabled: isSubmitting, busy: isSubmitting }}
+          accessibilityState={{ busy: isSubmitting }}
         >
           {isSubmitting ? (
             <ActivityIndicator color="#FFFFFF" />
