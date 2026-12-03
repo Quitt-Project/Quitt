@@ -1,11 +1,17 @@
 import { Stack } from 'expo-router';
-import { AttachmentsProvider } from '@/context/attachments';
+import { useEffect } from 'react';
+import { AttachmentsProvider, useAttachments } from '@/context/attachments';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { OnboardingProvider, useOnboarding } from '@/context/onboarding';
 
 function RootNavigator() {
   const { accepted, isLoading: isOnboardingLoading } = useOnboarding();
   const { user, isLoading: isAuthLoading } = useAuth();
+  const { clearAttachments } = useAttachments();
+
+  useEffect(() => {
+    clearAttachments();
+  }, [user?.id, clearAttachments]);
 
   if (isOnboardingLoading || isAuthLoading) {
     return null;
