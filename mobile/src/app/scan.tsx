@@ -135,11 +135,12 @@ export default function ScanScreen() {
         )}
 
         <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 16 }]}>
-          <Pressable style={styles.actionButton} onPress={retake}>
+          <Pressable style={styles.actionButton} onPress={retake} accessibilityRole="button">
             <Text style={styles.actionText}>Nochmal</Text>
           </Pressable>
           <Pressable
             style={[styles.actionButton, styles.primaryButton]}
+            accessibilityRole="button"
             onPress={() => {
               addAttachment({ uri: image, pdfName });
               router.back();
@@ -168,7 +169,11 @@ export default function ScanScreen() {
           <Text style={styles.permissionText}>
             Quitt braucht Zugriff auf die Kamera, um Belege zu fotografieren.
           </Text>
-          <Pressable style={styles.actionButton} onPress={handlePermission}>
+          <Pressable
+            style={styles.actionButton}
+            onPress={handlePermission}
+            accessibilityRole="button"
+          >
             <Text style={styles.actionText}>
               {permission.canAskAgain ? 'Zugriff erlauben' : 'Einstellungen öffnen'}
             </Text>

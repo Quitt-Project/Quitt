@@ -109,7 +109,10 @@ export default function EntryForm({ onSubmit, saving = false }: Props) {
             placeholderTextColor="#71717A"
             maxFontSizeMultiplier={MAX_FONT_SCALE}
             value={amountText}
-            onChangeText={setAmountText}
+            onChangeText={(text) => {
+              setAmountText(text);
+              if (amountError) setAmountError(null);
+            }}
             keyboardType="decimal-pad"
             accessibilityLabel="Betrag in Euro"
             accessibilityHint={amountError ?? undefined}
