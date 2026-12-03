@@ -1,5 +1,5 @@
 import { Link } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError } from '@/api/client';
 import { useAuth } from '@/context/AuthContext';
+import { announce } from '@/utils/accessibility';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -46,35 +47,52 @@ export default function RegisterScreen() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [emailError, setEmailError] = useState<string | null>(null);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const emailRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   const handleRegister = async () => {
     const trimmedName = name.trim();
     const trimmedEmail = email.trim();
 
-    // Client-side validation before calling the API
+    setNameError(null);
+    setEmailError(null);
+    setPasswordError(null);
+    setError(null);
+
     if (trimmedName.length < NAME_MIN || trimmedName.length > NAME_MAX) {
-      setError(`Der Name muss ${NAME_MIN} bis ${NAME_MAX} Zeichen lang sein.`);
+      const message = `Der Name muss ${NAME_MIN} bis ${NAME_MAX} Zeichen lang sein.`;
+      setNameError(message);
+      announce(message);
       return;
     }
     if (!EMAIL_PATTERN.test(trimmedEmail)) {
-      setError('Bitte gib eine gültige E-Mail-Adresse ein.');
+      const message = 'Bitte gib eine gültige E-Mail-Adresse ein.';
+      setEmailError(message);
+      announce(message);
       return;
     }
     if (password.length < PASSWORD_MIN || password.length > PASSWORD_MAX) {
-      setError(`Das Passwort muss ${PASSWORD_MIN} bis ${PASSWORD_MAX} Zeichen lang sein.`);
+      const message = `Das Passwort muss ${PASSWORD_MIN} bis ${PASSWORD_MAX} Zeichen lang sein.`;
+      setPasswordError(message);
+      announce(message);
       return;
     }
 
-    setError(null);
     setIsSubmitting(true);
 
     try {
       await signUp(trimmedName, trimmedEmail, password);
       // No navigation here: _layout.tsx switches to the tabs when user is set
     } catch (err) {
-      setError(getErrorMessage(err));
+      const message = getErrorMessage(err);
+      setError(message);
+      announce(message);
     } finally {
       setIsSubmitting(false);
     }
@@ -92,51 +110,108 @@ export default function RegisterScreen() {
         ]}
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.title}>Konto erstellen</Text>
+        <Text style={styles.title} accessibilityRole="header">
+          Konto erstellen
+        </Text>
 
         <View style={styles.form}>
           <View style={styles.field}>
-            <Text style={styles.label}>Name</Text>
+            <Text style={styles.label} accessibilityElementsHidden importantForAccessibility="no">
+              Name
+            </Text>
             <TextInput
               style={styles.input}
+              accessibilityLabel="Name"
+              accessibilityHint={nameError ?? undefined}
               value={name}
-              onChangeText={setName}
+              onChangeText={(value) => {
+                setName(value);
+                if (nameError) setNameError(null);
+              }}
               autoCapitalize="words"
               autoComplete="name"
               textContentType="name"
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => emailRef.current?.focus()}
             />
+            {nameError && (
+              <Text style={styles.error} accessibilityRole="alert">
+                {nameError}
+              </Text>
+            )}
           </View>
 
           <View style={styles.field}>
-            <Text style={styles.label}>E-Mail</Text>
+            <Text style={styles.label} accessibilityElementsHidden importantForAccessibility="no">
+              E-Mail
+            </Text>
             <TextInput
+              ref={emailRef}
               style={styles.input}
+              accessibilityLabel="E-Mail"
+              accessibilityHint={emailError ?? undefined}
               value={email}
-              onChangeText={setEmail}
+              onChangeText={(value) => {
+                setEmail(value);
+                if (emailError) setEmailError(null);
+              }}
               placeholder="name@beispiel.de"
+              placeholderTextColor="#71717A"
               keyboardType="email-address"
               autoCapitalize="none"
               autoCorrect={false}
               autoComplete="email"
               textContentType="emailAddress"
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => passwordRef.current?.focus()}
             />
+            {emailError && (
+              <Text style={styles.error} accessibilityRole="alert">
+                {emailError}
+              </Text>
+            )}
           </View>
 
           <View style={styles.field}>
-            <Text style={styles.label}>Passwort</Text>
+            <View style={styles.labelRow}>
+              <Text style={styles.label} accessibilityElementsHidden importantForAccessibility="no">
+                Passwort
+              </Text>
+              <Text style={styles.hint} accessibilityElementsHidden importantForAccessibility="no">
+                {PASSWORD_MIN} bis {PASSWORD_MAX} Zeichen
+              </Text>
+            </View>
             <TextInput
+              ref={passwordRef}
               style={styles.input}
+              accessibilityLabel="Passwort"
+              accessibilityHint={passwordError ?? `${PASSWORD_MIN} bis ${PASSWORD_MAX} Zeichen`}
               value={password}
-              onChangeText={setPassword}
+              onChangeText={(value) => {
+                setPassword(value);
+                if (passwordError) setPasswordError(null);
+              }}
               secureTextEntry
               autoCapitalize="none"
               autoComplete="new-password"
               textContentType="newPassword"
+              returnKeyType="done"
+              onSubmitEditing={handleRegister}
             />
-            <Text style={styles.hint}>Mindestens {PASSWORD_MIN} Zeichen</Text>
+            {passwordError && (
+              <Text style={styles.error} accessibilityRole="alert">
+                {passwordError}
+              </Text>
+            )}
           </View>
 
-          {error && <Text style={styles.error}>{error}</Text>}
+          {error && (
+            <Text style={styles.error} accessibilityRole="alert">
+              {error}
+            </Text>
+          )}
         </View>
 
         <View style={styles.spacer} />
@@ -146,6 +221,8 @@ export default function RegisterScreen() {
           onPress={handleRegister}
           disabled={isSubmitting}
           accessibilityRole="button"
+          accessibilityLabel={isSubmitting ? 'Registrierung läuft' : 'Registrieren'}
+          accessibilityState={{ busy: isSubmitting }}
         >
           {isSubmitting ? (
             <ActivityIndicator color="#FFFFFF" />
@@ -154,12 +231,14 @@ export default function RegisterScreen() {
           )}
         </Pressable>
 
-        <Text style={styles.switchText}>
-          Schon ein Konto?{' '}
-          <Link href="/login" style={styles.switchLink}>
-            Anmelden
+        <View style={styles.switchRow}>
+          <Text style={styles.switchText}>Schon ein Konto?</Text>
+          <Link href="/login" asChild>
+            <Pressable accessibilityRole="link" style={styles.switchLinkButton}>
+              <Text style={styles.switchLink}>Anmelden</Text>
+            </Pressable>
           </Link>
-        </Text>
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -192,9 +271,17 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#18181B',
   },
+  labelRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    columnGap: 8,
+  },
   input: {
-    height: 48,
+    minHeight: 48,
     paddingHorizontal: 14,
+    paddingVertical: 10,
     borderWidth: 1.5,
     borderColor: '#18181B',
     fontSize: 16,
@@ -213,7 +300,8 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
   button: {
-    height: 52,
+    minHeight: 52,
+    paddingVertical: 12,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: '#18181B',
@@ -226,12 +314,24 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#FFFFFF',
   },
+  switchRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
   switchText: {
-    textAlign: 'center',
     fontSize: 14,
     color: '#52525B',
   },
+  switchLinkButton: {
+    minWidth: 44,
+    minHeight: 44,
+    justifyContent: 'center',
+  },
   switchLink: {
+    fontSize: 14,
     fontWeight: '600',
     color: '#18181B',
   },
