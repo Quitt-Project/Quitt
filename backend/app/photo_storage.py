@@ -20,6 +20,10 @@ PHOTO_TYPES = {
         "extension": ".webp",
         "format": "WEBP",
     },
+    "application/pdf": {
+        "extension": ".pdf",
+        "format": "PDF",
+    },
 }
 
 MAX_PHOTO_SIZE = 5 * 1000 * 1000
@@ -39,6 +43,15 @@ def validate_photo(photo: UploadFile) -> bytes:
             status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             detail="Photo exceeds the 5 MB limit",
         )
+
+    if photo.content_type == "application/pdf":
+        if not content.startswith(b"%PDF-"):
+            raise HTTPException(
+                status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+                detail="Invalid PDF file",
+            )
+
+        return content
 
     try:
         with Image.open(BytesIO(content)) as image:

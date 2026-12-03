@@ -24,8 +24,10 @@ router = APIRouter(
 
 PhotoUpload = Annotated[
     UploadFile,
-    File(...),  # "..." bedeutet so viel wie File ist ein Pflichtfeld
+    File(...),  # "..." means required mulipart file upload
 ]
+
+MAX_ATTACHMENTS_PER_ENTRY = 10
 
 
 @router.post(
@@ -48,19 +50,29 @@ def upload_photo(
     if entry.kind != "receipt":
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Photos can only be uploaded for receipt entries",
+            detail="Attachments can only be uploaded for receipt entries",
+        )
+
+    existing_attachments = session.exec(
+        select(EntryPhoto).where(EntryPhoto.entry_id == entry.id)
+    ).all()
+
+    if len(existing_attachments) >= MAX_ATTACHMENTS_PER_ENTRY:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="An entry can have at most 10 attachments",
         )
 
     content = validate_photo(photo)
 
-    file_path = save_photo(
+    filename = save_photo(
         content,
         photo.content_type,
     )
 
     entry_photo = EntryPhoto(
         entry_id=entry.id,
-        file_path=file_path,
+        file_path=filename,
         content_type=photo.content_type,
     )
 
@@ -70,7 +82,7 @@ def upload_photo(
         session.refresh(entry_photo)
     except SQLAlchemyError:
         session.rollback()
-        delete_photo_file(file_path)
+        delete_photo_file(filename)
         raise
 
     return entry_photo

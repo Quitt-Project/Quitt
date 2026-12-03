@@ -141,9 +141,9 @@ def test_upload_rejects_unsupported_content_type(
         client,
         token,
         entry_id,
-        b"not a photo",
-        "application/pdf",
-        ".pdf",
+        b"not a supported attachment",
+        "text/plain",
+        ".txt",
     )
 
     assert response.status_code == 415
@@ -287,7 +287,7 @@ def test_upload_photo_to_trip_is_rejected(
 
     assert response.status_code == 422
     assert response.json() == {
-        "detail": "Photos can only be uploaded for receipt entries"
+        "detail": "Attachments can only be uploaded for receipt entries"
     }
 
 
@@ -759,3 +759,115 @@ def test_upload_rejects_decompression_bomb(
 
     assert response.status_code == 415
     assert response.json() == {"detail": "Invalid image file"}
+
+
+def test_upload_pdf(
+    client: TestClient,
+    tmp_path,
+):
+    token, entry_id = create_receipt_and_login(client)
+
+    pdf_bytes = b"%PDF-1.4\n% quitt test PDF"
+
+    response = upload_photo(
+        client,
+        token,
+        entry_id,
+        pdf_bytes,
+        "application/pdf",
+        ".pdf",
+    )
+
+    assert response.status_code == 201
+
+    data = response.json()
+
+    assert data["id"] is not None
+    assert data["content_type"] == "application/pdf"
+
+    saved_files = list(tmp_path.iterdir())
+
+    assert len(saved_files) == 1
+    assert saved_files[0].suffix == ".pdf"
+    assert saved_files[0].read_bytes() == pdf_bytes
+
+
+def test_upload_rejects_invalid_pdf(
+    client: TestClient,
+):
+    token, entry_id = create_receipt_and_login(client)
+
+    response = upload_photo(
+        client,
+        token,
+        entry_id,
+        b"this is not actually a PDF",
+        "application/pdf",
+        ".pdf",
+    )
+
+    assert response.status_code == 415
+    assert response.json() == {"detail": "Invalid PDF file"}
+
+
+def test_get_pdf_returns_file(
+    client: TestClient,
+):
+    token, entry_id = create_receipt_and_login(client)
+    pdf_bytes = b"%PDF-1.4\n% quitt test PDF"
+
+    upload_response = upload_photo(
+        client,
+        token,
+        entry_id,
+        pdf_bytes,
+        "application/pdf",
+        ".pdf",
+    )
+
+    assert upload_response.status_code == 201
+
+    photo_id = upload_response.json()["id"]
+
+    response = client.get(
+        f"/entries/{entry_id}/photos/{photo_id}",
+        headers={
+            "Authorization": f"Bearer {token}",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.content == pdf_bytes
+
+
+def test_upload_rejects_eleventh_attachment(
+    client: TestClient,
+    tmp_path,
+):
+    token, entry_id = create_receipt_and_login(client)
+
+    for _ in range(10):
+        response = upload_photo(
+            client,
+            token,
+            entry_id,
+            create_test_image("JPEG"),
+            "image/jpeg",
+            ".jpg",
+        )
+
+        assert response.status_code == 201
+
+    response = upload_photo(
+        client,
+        token,
+        entry_id,
+        create_test_image("JPEG"),
+        "image/jpeg",
+        ".jpg",
+    )
+
+    assert response.status_code == 422
+    assert response.json() == {"detail": "An entry can have at most 10 attachments"}
+    assert len(list(tmp_path.iterdir())) == 10
