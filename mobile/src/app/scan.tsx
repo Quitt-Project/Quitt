@@ -62,7 +62,12 @@ export default function ScanScreen() {
 
     if (!result.canceled) {
       setImage(result.assets[0].uri);
-      AccessibilityInfo.announceForAccessibility('Foto ausgewählt. Prüfe die Vorschau.');
+      AccessibilityInfo.announceForAccessibilityWithOptions(
+        'Foto ausgewählt. Prüfe die Vorschau.',
+        {
+          queue: true,
+        },
+      );
     }
   };
 
@@ -76,7 +81,12 @@ export default function ScanScreen() {
       const photo = await cameraRef.current?.takePictureAsync({ quality: 0.7 });
       if (photo) {
         setImage(photo.uri);
-        AccessibilityInfo.announceForAccessibility('Foto aufgenommen. Prüfe die Vorschau.');
+        AccessibilityInfo.announceForAccessibilityWithOptions(
+          'Foto aufgenommen. Prüfe die Vorschau.',
+          {
+            queue: true,
+          },
+        );
       }
     } catch (error) {
       console.warn('takePictureAsync failed', error);
@@ -97,10 +107,13 @@ export default function ScanScreen() {
       const isPdf = file.mimeType === 'application/pdf';
       setImage(file.uri);
       setPdfName(isPdf ? file.name : null);
-      AccessibilityInfo.announceForAccessibility(
+      AccessibilityInfo.announceForAccessibilityWithOptions(
         isPdf
           ? `PDF ${file.name} ausgewählt. Prüfe die Vorschau.`
           : 'Foto ausgewählt. Prüfe die Vorschau.',
+        {
+          queue: true,
+        },
       );
     }
   };
@@ -141,16 +154,25 @@ export default function ScanScreen() {
             </View>
           </View>
         ) : (
-          <Image source={{ uri: image }} style={styles.preview} resizeMode="contain" />
+          <Image
+            source={{ uri: image }}
+            style={styles.preview}
+            resizeMode="contain"
+            accessible
+            accessibilityRole="image"
+            accessibilityLabel="Vorschau des Belegs"
+          />
         )}
 
-        <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 16 }]}>
+        <View style={[styles.bottomBar, styles.previewBar, { paddingBottom: insets.bottom + 16 }]}>
           <Pressable
             style={styles.actionButton}
             onPress={retake}
             accessibilityRole="button"
             accessibilityHint={
-              pdfName ? 'Verwirft die Datei' : 'Verwirft das Foto und öffnet die Kamera'
+              pdfName
+                ? 'Verwirft die Datei und öffnet die Kamera'
+                : 'Verwirft das Foto und öffnet die Kamera'
             }
           >
             <Text style={styles.actionText}>Nochmal</Text>
@@ -222,7 +244,7 @@ export default function ScanScreen() {
           accessibilityRole="button"
           accessibilityLabel="Foto aufnehmen"
           accessibilityHint="Fotografiert den Beleg"
-          accessibilityState={{ disabled: !cameraReady || isTaking, busy: isTaking }}
+          accessibilityState={{ busy: isTaking }}
         >
           {isTaking && <ActivityIndicator color="#FFFFFF" />}
         </Pressable>
@@ -242,8 +264,9 @@ export default function ScanScreen() {
         <Pressable
           style={styles.sideButton}
           onPress={() => router.back()}
+          accessibilityLabel="Blitz"
+          accessibilityValue={{ text: FLASH_LABEL[flash] }}
           accessibilityRole="button"
-          accessibilityLabel="Schließen"
           accessibilityHint="Schließt die Kamera ohne Foto"
         >
           <Ionicons name="close" size={30} color="#FFFFFF" />
@@ -256,7 +279,6 @@ export default function ScanScreen() {
           accessibilityRole="button"
           accessibilityLabel={`Blitz: ${FLASH_LABEL[flash]}`}
           accessibilityHint="Wechselt zwischen aus, automatisch und an"
-          accessibilityState={{ disabled: !permission.granted }}
         >
           <Ionicons name={FLASH_ICON[flash]} size={26} color="#FFFFFF" />
         </Pressable>
@@ -358,5 +380,11 @@ const styles = StyleSheet.create({
   },
   primaryText: {
     color: '#000000',
+  },
+  previewBar: {
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
   },
 });
