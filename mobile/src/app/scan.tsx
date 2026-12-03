@@ -18,12 +18,14 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import PdfPreview from '@/components/PdfPreview';
+import { useAttachments } from '@/context/attachments';
 
 const FLASH_ICON = { off: 'flash-off', auto: 'flash-outline', on: 'flash' } as const;
 const NEXT_FLASH = { off: 'auto', auto: 'on', on: 'off' } as const;
 
 export default function ScanScreen() {
   const router = useRouter();
+  const { addAttachment } = useAttachments();
   const [image, setImage] = useState<string | null>(null);
   const [permission, requestPermission, getPermission] = useCameraPermissions();
   const cameraRef = useRef<CameraView>(null);
@@ -138,12 +140,10 @@ export default function ScanScreen() {
           </Pressable>
           <Pressable
             style={[styles.actionButton, styles.primaryButton]}
-            onPress={() =>
-              router.dismissTo({
-                pathname: '/scan-button',
-                params: { photoUri: image, pdfName: pdfName ?? '' },
-              })
-            }
+            onPress={() => {
+              addAttachment({ uri: image, pdfName });
+              router.back();
+            }}
           >
             <Text style={[styles.actionText, styles.primaryText]}>Verwenden</Text>
           </Pressable>
