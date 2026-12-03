@@ -160,6 +160,8 @@ export default function CaptureScreen() {
                 source={{ uri: preview.uri }}
                 style={styles.previewImage}
                 resizeMode="contain"
+                accessible
+                accessibilityRole="image"
                 accessibilityLabel="Foto des Belegs, groß"
               />
             </ScrollView>
