@@ -127,7 +127,6 @@ export default function Onboarding() {
         onPress={handleStart}
         disabled={!accepted}
         accessibilityRole="button"
-        accessibilityState={{ disabled: !accepted }}
         accessibilityHint={accepted ? undefined : 'Bitte zuerst das Kästchen bestätigen'}
       >
         <Text style={[styles.buttonText, !accepted && styles.buttonTextDisabled]}>Los geht’s</Text>
