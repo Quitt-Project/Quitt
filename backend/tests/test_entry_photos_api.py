@@ -6,8 +6,6 @@ from PIL import Image
 from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import Session
 
-from app import photo_storage
-
 
 def create_test_image(
     image_format: str = "JPEG",
@@ -68,33 +66,15 @@ def create_receipt_and_login(
     return token, entry_response.json()["id"]
 
 
-@pytest.mark.parametrize(
-    "image_format,content_type,extension",
-    [
-        ("JPEG", "image/jpeg", ".jpg"),
-        ("PNG", "image/png", ".png"),
-        ("WEBP", "image/webp", ".webp"),
-    ],
-)
-def test_upload_jpeg_photo(
+def upload_photo(
     client: TestClient,
-    tmp_path,
-    monkeypatch,
-    image_format: str,
+    token: str,
+    entry_id: int,
+    image_bytes: str,
     content_type: str,
     extension: str,
 ):
-    monkeypatch.setattr(
-        photo_storage,
-        "PHOTO_DIR",
-        str(tmp_path),
-    )
-
-    token, entry_id = create_receipt_and_login(client)
-
-    image_bytes = create_test_image(image_format)
-
-    response = client.post(
+    return client.post(
         f"/entries/{entry_id}/photos",
         files={
             "photo": (
@@ -106,6 +86,36 @@ def test_upload_jpeg_photo(
         headers={
             "Authorization": f"Bearer {token}",
         },
+    )
+
+
+@pytest.mark.parametrize(
+    "image_format,content_type,extension",
+    [
+        ("JPEG", "image/jpeg", ".jpg"),
+        ("PNG", "image/png", ".png"),
+        ("WEBP", "image/webp", ".webp"),
+    ],
+)
+def test_upload_photo(
+    client: TestClient,
+    tmp_path,
+    image_format: str,
+    content_type: str,
+    extension: str,
+):
+
+    token, entry_id = create_receipt_and_login(client)
+
+    image_bytes = create_test_image(image_format)
+
+    response = upload_photo(
+        client,
+        token,
+        entry_id,
+        image_bytes,
+        content_type,
+        extension,
     )
 
     assert response.status_code == 201
@@ -127,18 +137,13 @@ def test_upload_rejects_unsupported_content_type(
 ):
     token, entry_id = create_receipt_and_login(client)
 
-    response = client.post(
-        f"/entries/{entry_id}/photos",
-        files={
-            "photo": (
-                "document.pdf",
-                b"not a photo",
-                "application/pdf",
-            )
-        },
-        headers={
-            "Authorization": f"Bearer {token}",
-        },
+    response = upload_photo(
+        client,
+        token,
+        entry_id,
+        b"not a photo",
+        "application/pdf",
+        ".pdf",
     )
 
     assert response.status_code == 415
@@ -150,18 +155,13 @@ def test_upload_rejects_invalid_image(
 ):
     token, entry_id = create_receipt_and_login(client)
 
-    response = client.post(
-        f"/entries/{entry_id}/photos",
-        files={
-            "photo": (
-                "fake.jpg",
-                b"this is not actually a jpeg",
-                "image/jpeg",
-            )
-        },
-        headers={
-            "Authorization": f"Bearer {token}",
-        },
+    response = upload_photo(
+        client,
+        token,
+        entry_id,
+        b"this is not actually a jpeg",
+        "image/jpeg",
+        ".jpg",
     )
 
     assert response.status_code == 415
@@ -175,18 +175,13 @@ def test_upload_rejects_photo_over_5_mb(
 
     oversized_content = b"x" * (5 * 1000 * 1000 + 1)
 
-    response = client.post(
-        f"/entries/{entry_id}/photos",
-        files={
-            "photo": (
-                "large.jpg",
-                oversized_content,
-                "image/jpeg",
-            )
-        },
-        headers={
-            "Authorization": f"Bearer {token}",
-        },
+    response = upload_photo(
+        client,
+        token,
+        entry_id,
+        oversized_content,
+        "image/jpeg",
+        ".jpg",
     )
 
     assert response.status_code == 413
@@ -227,20 +222,13 @@ def test_upload_photo_to_other_users_entry_returns_404(
         "andreas@example.com",
     )
 
-    image_bytes = create_test_image("JPEG")
-
-    response = client.post(
-        f"/entries/{illia_entry_id}/photos",
-        files={
-            "photo": (
-                "receipt.jpg",
-                image_bytes,
-                "image/jpeg",
-            )
-        },
-        headers={
-            "Authorization": f"Bearer {andreas_token}",
-        },
+    response = upload_photo(
+        client,
+        andreas_token,
+        illia_entry_id,
+        create_test_image("JPEG"),
+        "image/jpeg",
+        ".jpg",
     )
 
     assert response.status_code == 404
@@ -287,20 +275,14 @@ def test_upload_photo_to_trip_is_rejected(
     assert entry_response.status_code == 201
 
     entry_id = entry_response.json()["id"]
-    image_bytes = create_test_image("JPEG")
 
-    response = client.post(
-        f"/entries/{entry_id}/photos",
-        files={
-            "photo": (
-                "receipt.jpg",
-                image_bytes,
-                "image/jpeg",
-            )
-        },
-        headers={
-            "Authorization": f"Bearer {token}",
-        },
+    response = upload_photo(
+        client,
+        token,
+        entry_id,
+        create_test_image("JPEG"),
+        "image/jpeg",
+        ".jpg",
     )
 
     assert response.status_code == 422
@@ -312,47 +294,28 @@ def test_upload_photo_to_trip_is_rejected(
 def test_upload_multiple_photos_for_same_entry(
     client: TestClient,
     tmp_path,
-    monkeypatch,
 ):
-    monkeypatch.setattr(
-        photo_storage,
-        "PHOTO_DIR",
-        str(tmp_path),
-    )
 
     token, entry_id = create_receipt_and_login(client)
 
-    first_image = create_test_image("JPEG")
-    second_image = create_test_image("PNG")
-
-    first_response = client.post(
-        f"/entries/{entry_id}/photos",
-        files={
-            "photo": (
-                "first.jpg",
-                first_image,
-                "image/jpeg",
-            )
-        },
-        headers={
-            "Authorization": f"Bearer {token}",
-        },
+    first_response = upload_photo(
+        client,
+        token,
+        entry_id,
+        create_test_image("JPEG"),
+        "image/jpeg",
+        ".jpg",
     )
 
     assert first_response.status_code == 201
 
-    second_response = client.post(
-        f"/entries/{entry_id}/photos",
-        files={
-            "photo": (
-                "second.png",
-                second_image,
-                "image/png",
-            )
-        },
-        headers={
-            "Authorization": f"Bearer {token}",
-        },
+    second_response = upload_photo(
+        client,
+        token,
+        entry_id,
+        create_test_image("PNG"),
+        "image/png",
+        ".png",
     )
 
     assert second_response.status_code == 201
@@ -366,44 +329,27 @@ def test_upload_multiple_photos_for_same_entry(
 
 def test_list_photos_returns_all_entry_photos(
     client: TestClient,
-    tmp_path,
-    monkeypatch,
 ):
-    monkeypatch.setattr(
-        photo_storage,
-        "PHOTO_DIR",
-        str(tmp_path),
-    )
 
     token, entry_id = create_receipt_and_login(client)
 
-    first_response = client.post(
-        f"/entries/{entry_id}/photos",
-        files={
-            "photo": (
-                "first.jpg",
-                create_test_image("JPEG"),
-                "image/jpeg",
-            )
-        },
-        headers={
-            "Authorization": f"Bearer {token}",
-        },
+    first_response = upload_photo(
+        client,
+        token,
+        entry_id,
+        create_test_image("JPEG"),
+        "image/jpeg",
+        ".jpg",
     )
     assert first_response.status_code == 201
 
-    second_response = client.post(
-        f"/entries/{entry_id}/photos",
-        files={
-            "photo": (
-                "second.png",
-                create_test_image("PNG"),
-                "image/png",
-            )
-        },
-        headers={
-            "Authorization": f"Bearer {token}",
-        },
+    second_response = upload_photo(
+        client,
+        token,
+        entry_id,
+        create_test_image("PNG"),
+        "image/png",
+        ".png",
     )
     assert second_response.status_code == 201
 
@@ -477,30 +423,18 @@ def test_list_photos_without_token(
 
 def test_get_photo_returns_image(
     client: TestClient,
-    tmp_path,
-    monkeypatch,
 ):
-    monkeypatch.setattr(
-        photo_storage,
-        "PHOTO_DIR",
-        str(tmp_path),
-    )
 
     token, entry_id = create_receipt_and_login(client)
     image_bytes = create_test_image("JPEG")
 
-    upload_response = client.post(
-        f"/entries/{entry_id}/photos",
-        files={
-            "photo": (
-                "receipt.jpg",
-                image_bytes,
-                "image/jpeg",
-            )
-        },
-        headers={
-            "Authorization": f"Bearer {token}",
-        },
+    upload_response = upload_photo(
+        client,
+        token,
+        entry_id,
+        image_bytes,
+        "image/jpeg",
+        ".jpg",
     )
 
     assert upload_response.status_code == 201
@@ -537,14 +471,7 @@ def test_get_unknown_photo_returns_404(
 
 def test_get_photo_from_wrong_entry_returns_404(
     client: TestClient,
-    tmp_path,
-    monkeypatch,
 ):
-    monkeypatch.setattr(
-        photo_storage,
-        "PHOTO_DIR",
-        str(tmp_path),
-    )
 
     token, first_entry_id = create_receipt_and_login(client)
 
@@ -563,18 +490,13 @@ def test_get_photo_from_wrong_entry_returns_404(
     assert second_entry_response.status_code == 201
     second_entry_id = second_entry_response.json()["id"]
 
-    upload_response = client.post(
-        f"/entries/{first_entry_id}/photos",
-        files={
-            "photo": (
-                "receipt.jpg",
-                create_test_image("JPEG"),
-                "image/jpeg",
-            )
-        },
-        headers={
-            "Authorization": f"Bearer {token}",
-        },
+    upload_response = upload_photo(
+        client,
+        token,
+        first_entry_id,
+        create_test_image("JPEG"),
+        "image/jpeg",
+        ".jpg",
     )
 
     assert upload_response.status_code == 201
@@ -594,28 +516,17 @@ def test_get_photo_from_wrong_entry_returns_404(
 def test_get_photo_returns_404_when_file_is_missing(
     client: TestClient,
     tmp_path,
-    monkeypatch,
 ):
-    monkeypatch.setattr(
-        photo_storage,
-        "PHOTO_DIR",
-        str(tmp_path),
-    )
 
     token, entry_id = create_receipt_and_login(client)
 
-    upload_response = client.post(
-        f"/entries/{entry_id}/photos",
-        files={
-            "photo": (
-                "receipt.jpg",
-                create_test_image("JPEG"),
-                "image/jpeg",
-            )
-        },
-        headers={
-            "Authorization": f"Bearer {token}",
-        },
+    upload_response = upload_photo(
+        client,
+        token,
+        entry_id,
+        create_test_image("JPEG"),
+        "image/jpeg",
+        ".jpg",
     )
 
     assert upload_response.status_code == 201
@@ -641,43 +552,27 @@ def test_get_photo_returns_404_when_file_is_missing(
 def test_delete_photo_keeps_other_photos(
     client: TestClient,
     tmp_path,
-    monkeypatch,
 ):
-    monkeypatch.setattr(
-        photo_storage,
-        "PHOTO_DIR",
-        str(tmp_path),
-    )
 
     token, entry_id = create_receipt_and_login(client)
 
-    first_response = client.post(
-        f"/entries/{entry_id}/photos",
-        files={
-            "photo": (
-                "first.jpg",
-                create_test_image("JPEG"),
-                "image/jpeg",
-            )
-        },
-        headers={
-            "Authorization": f"Bearer {token}",
-        },
+    first_response = upload_photo(
+        client,
+        token,
+        entry_id,
+        create_test_image("JPEG"),
+        "image/jpeg",
+        ".jpg",
     )
     assert first_response.status_code == 201
 
-    second_response = client.post(
-        f"/entries/{entry_id}/photos",
-        files={
-            "photo": (
-                "second.png",
-                create_test_image("PNG"),
-                "image/png",
-            )
-        },
-        headers={
-            "Authorization": f"Bearer {token}",
-        },
+    second_response = upload_photo(
+        client,
+        token,
+        entry_id,
+        create_test_image("PNG"),
+        "image/png",
+        ".png",
     )
     assert second_response.status_code == 201
 
@@ -732,13 +627,7 @@ def test_delete_unknown_photo_returns_404(
 def test_delete_other_users_photo_returns_404(
     client: TestClient,
     tmp_path,
-    monkeypatch,
 ):
-    monkeypatch.setattr(
-        photo_storage,
-        "PHOTO_DIR",
-        str(tmp_path),
-    )
 
     illia_token, illia_entry_id = create_receipt_and_login(
         client,
@@ -746,18 +635,13 @@ def test_delete_other_users_photo_returns_404(
         "illia@example.com",
     )
 
-    upload_response = client.post(
-        f"/entries/{illia_entry_id}/photos",
-        files={
-            "photo": (
-                "receipt.jpg",
-                create_test_image("JPEG"),
-                "image/jpeg",
-            )
-        },
-        headers={
-            "Authorization": f"Bearer {illia_token}",
-        },
+    upload_response = upload_photo(
+        client,
+        illia_token,
+        illia_entry_id,
+        create_test_image("JPEG"),
+        "image/jpeg",
+        ".jpg",
     )
 
     assert upload_response.status_code == 201
@@ -785,43 +669,27 @@ def test_delete_other_users_photo_returns_404(
 def test_delete_entry_deletes_photo_files(
     client: TestClient,
     tmp_path,
-    monkeypatch,
 ):
-    monkeypatch.setattr(
-        photo_storage,
-        "PHOTO_DIR",
-        str(tmp_path),
-    )
 
     token, entry_id = create_receipt_and_login(client)
 
-    first_response = client.post(
-        f"/entries/{entry_id}/photos",
-        files={
-            "photo": (
-                "first.jpg",
-                create_test_image("JPEG"),
-                "image/jpeg",
-            )
-        },
-        headers={
-            "Authorization": f"Bearer {token}",
-        },
+    first_response = upload_photo(
+        client,
+        token,
+        entry_id,
+        create_test_image("JPEG"),
+        "image/jpeg",
+        ".jpg",
     )
     assert first_response.status_code == 201
 
-    second_response = client.post(
-        f"/entries/{entry_id}/photos",
-        files={
-            "photo": (
-                "second.png",
-                create_test_image("PNG"),
-                "image/png",
-            )
-        },
-        headers={
-            "Authorization": f"Bearer {token}",
-        },
+    second_response = upload_photo(
+        client,
+        token,
+        entry_id,
+        create_test_image("PNG"),
+        "image/png",
+        ".png",
     )
     assert second_response.status_code == 201
 
@@ -843,11 +711,6 @@ def test_upload_removes_file_when_database_commit_fails(
     tmp_path,
     monkeypatch,
 ):
-    monkeypatch.setattr(
-        photo_storage,
-        "PHOTO_DIR",
-        str(tmp_path),
-    )
 
     token, entry_id = create_receipt_and_login(client)
 
@@ -861,18 +724,38 @@ def test_upload_removes_file_when_database_commit_fails(
     )
 
     with pytest.raises(SQLAlchemyError):
-        client.post(
-            f"/entries/{entry_id}/photos",
-            files={
-                "photo": (
-                    "receipt.jpg",
-                    create_test_image("JPEG"),
-                    "image/jpeg",
-                )
-            },
-            headers={
-                "Authorization": f"Bearer {token}",
-            },
+        upload_photo(
+            client,
+            token,
+            entry_id,
+            create_test_image("JPEG"),
+            "image/jpeg",
+            ".jpg",
         )
 
     assert list(tmp_path.iterdir()) == []
+
+
+def test_upload_rejects_decompression_bomb(
+    client: TestClient,
+    monkeypatch,
+):
+    token, entry_id = create_receipt_and_login(client)
+
+    monkeypatch.setattr(
+        Image,
+        "MAX_IMAGE_PIXELS",
+        1,
+    )
+
+    response = upload_photo(
+        client,
+        token,
+        entry_id,
+        create_test_image("PNG"),
+        "image/png",
+        ".png",
+    )
+
+    assert response.status_code == 415
+    assert response.json() == {"detail": "Invalid image file"}

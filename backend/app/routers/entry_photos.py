@@ -1,4 +1,3 @@
-from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, File, HTTPException, UploadFile, status
@@ -9,7 +8,12 @@ from sqlmodel import select
 from app.database import SessionDependency
 from app.dependencies import CurrentUserDependency
 from app.models import EntryPhoto
-from app.photo_storage import delete_photo_file, save_photo, validate_photo
+from app.photo_storage import (
+    delete_photo_file,
+    get_photo_path,
+    save_photo,
+    validate_photo,
+)
 from app.routers.entries import get_own_entry_or_404
 from app.schemas.entry_photo import EntryPhotoResponse
 
@@ -29,7 +33,7 @@ PhotoUpload = Annotated[
     response_model=EntryPhotoResponse,
     status_code=status.HTTP_201_CREATED,
 )
-async def upload_photo(
+def upload_photo(
     entry_id: int,
     photo: PhotoUpload,
     session: SessionDependency,
@@ -47,7 +51,7 @@ async def upload_photo(
             detail="Photos can only be uploaded for receipt entries",
         )
 
-    content = await validate_photo(photo)
+    content = validate_photo(photo)
 
     file_path = save_photo(
         content,
@@ -120,7 +124,7 @@ def get_photo(
             detail="Photo not found",
         )
 
-    file_path = Path(photo.file_path)
+    file_path = get_photo_path(photo.file_path)
 
     if not file_path.is_file():
         raise HTTPException(
@@ -163,7 +167,9 @@ def delete_photo(
             detail="Photo not found",
         )
 
-    delete_photo_file(photo.file_path)
+    filename = photo.file_path
 
     session.delete(photo)
     session.commit()
+
+    delete_photo_file(filename)

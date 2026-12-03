@@ -25,14 +25,14 @@ PHOTO_TYPES = {
 MAX_PHOTO_SIZE = 5 * 1000 * 1000
 
 
-async def validate_photo(photo: UploadFile) -> bytes:
+def validate_photo(photo: UploadFile) -> bytes:
     if photo.content_type not in PHOTO_TYPES:
         raise HTTPException(
             status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
             detail="Unsupported photo type",
         )
 
-    content = await photo.read()
+    content = photo.file.read(MAX_PHOTO_SIZE + 1)
 
     if len(content) > MAX_PHOTO_SIZE:
         raise HTTPException(
@@ -52,13 +52,17 @@ async def validate_photo(photo: UploadFile) -> bytes:
                     detail="Photo content does not match its content type",
                 )
 
-    except (UnidentifiedImageError, OSError):
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
         raise HTTPException(
             status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
             detail="Invalid image file",
         )
 
     return content
+
+
+def get_photo_path(filename: str) -> Path:
+    return Path(PHOTO_DIR) / filename
 
 
 def save_photo(
@@ -71,14 +75,14 @@ def save_photo(
     extension = PHOTO_TYPES[content_type]["extension"]
     filename = f"{uuid4()}{extension}"
 
-    file_path = photo_directory / filename
+    file_path = get_photo_path(filename)
     file_path.write_bytes(content)
 
-    return str(file_path)
+    return filename
 
 
-def delete_photo_file(file_path: str) -> None:
-    path = Path(file_path)
+def delete_photo_file(filename: str) -> None:
+    file_path = get_photo_path(filename)
 
-    if path.is_file():
-        path.unlink()
+    if file_path.is_file():
+        file_path.unlink()

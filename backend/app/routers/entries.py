@@ -134,8 +134,13 @@ def delete_entry(
         select(EntryPhoto).where(EntryPhoto.entry_id == entry.id)
     ).all()
 
+    photo_filenames = []
+
     for photo in photos:
-        delete_photo_file(photo.file_path)
+        photo_filenames.append(photo.file_path)
 
     session.delete(entry)
     session.commit()
+
+    for filename in photo_filenames:
+        delete_photo_file(filename)
