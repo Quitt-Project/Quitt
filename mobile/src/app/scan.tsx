@@ -185,6 +185,7 @@ export default function ScanScreen() {
         <Pressable
           style={styles.sideButton}
           onPress={pickImage}
+          accessibilityRole="button"
           accessibilityLabel="Foto aus Galerie"
         >
           <Ionicons name="images-outline" size={28} color="#FFFFFF" />
@@ -194,6 +195,7 @@ export default function ScanScreen() {
           style={[styles.shutter, (!cameraReady || isTaking) && styles.shutterLoading]}
           onPress={takePhoto}
           disabled={!cameraReady || isTaking}
+          accessibilityRole="button"
           accessibilityLabel="Foto aufnehmen"
         >
           {isTaking && <ActivityIndicator color="#FFFFFF" />}
@@ -202,6 +204,7 @@ export default function ScanScreen() {
         <Pressable
           style={styles.sideButton}
           onPress={pickDocument}
+          accessibilityRole="button"
           accessibilityLabel="Dateien auswählen"
         >
           <Ionicons name="document-outline" size={28} color="#FFFFFF" />
@@ -212,6 +215,7 @@ export default function ScanScreen() {
         <Pressable
           style={styles.sideButton}
           onPress={() => router.back()}
+          accessibilityRole="button"
           accessibilityLabel="Schließen"
         >
           <Ionicons name="close" size={30} color="#FFFFFF" />
@@ -221,6 +225,7 @@ export default function ScanScreen() {
           style={styles.sideButton}
           onPress={() => setFlash(NEXT_FLASH[flash])}
           disabled={!permission.granted}
+          accessibilityRole="button"
           accessibilityLabel="Blitz umschalten"
         >
           <Ionicons name={FLASH_ICON[flash]} size={26} color="#FFFFFF" />
