@@ -11,7 +11,7 @@ Jede Aufgabe ist ein Issue, und jedes Issue liegt als Karte auf dem Board. So si
 | Issue | eine Aufgabe oder ein Fehler | [Quitt → Issues](https://github.com/Quitt-Project/Quitt/issues) |
 | Label | Priorität und Bereich eines Issues | am Issue, rechte Seitenleiste |
 | Board (Project) | Stand aller Aufgaben in Spalten | [Quitt-Project → Projects → quitt](https://github.com/orgs/Quitt-Project/projects) |
-| Pull Request (PR) | bringt den Code einer Aufgabe nach `main` | [Quitt → Pull requests](https://github.com/Quitt-Project/Quitt/pulls) |
+| Pull Request (PR) | bringt den Code einer Aufgabe nach `dev` | [Quitt → Pull requests](https://github.com/Quitt-Project/Quitt/pulls) |
 
 Regeln für Branches, Commits und PRs stehen in `git-workflow.md`.
 
@@ -69,17 +69,17 @@ Fehler bekommen ebenfalls ein Issue. In die Beschreibung gehören die Schritte z
 Beispiel: Issue #12 „Add login endpoint“.
 
 1. **Aufgabe nehmen.** Issue öffnen, sich selbst als Assignee eintragen und die Karte nach **In progress** ziehen.
-2. **Branch anlegen.** Vom aktuellen `main`, mit der Issue-Nummer im Namen:
+2. **Branch anlegen.** Vom aktuellen `dev`, mit der Issue-Nummer im Namen:
 
    ```bash
-   git checkout main
+   git checkout dev
    git pull
    git checkout -b feat/12-api-login
    ```
 3. **Arbeiten.** In kleinen Schritten committen und mindestens einmal am Tag pushen.
-4. **PR öffnen.** Titel wie eine Commit-Nachricht: `feat(api): add login endpoint`. In die Beschreibung gehört die Zeile `Closes #12`, damit PR und Issue verknüpft sind. Bei Änderungen an der Oberfläche kommt die Accessibility-Checkliste aus `git-workflow.md` in die PR-Beschreibung und wird abgehakt.
-5. **Review anfragen.** Rechts unter **Reviewers** eine Person auswählen und die Karte nach **In review** ziehen.
-6. **Mergen.** Nach der Freigabe **Squash and merge** klicken. Das Issue schließt sich von selbst und die Karte wandert nach **Done**.
+4. **PR öffnen.** Ziel-Branch ist `dev` (nicht `main`). Titel wie eine Commit-Nachricht: `feat(api): add login endpoint`. In die Beschreibung gehört die Zeile `Closes #12`, damit PR und Issue verknüpft sind. Bei Änderungen an der Oberfläche kommt die Accessibility-Checkliste aus `git-workflow.md` in die PR-Beschreibung und wird abgehakt.
+5. **Review anfragen.** Rechts unter **Reviewers** beide anderen Teammitglieder auswählen (es braucht 2 Freigaben) und die Karte nach **In review** ziehen.
+6. **Mergen.** Nach 2 Freigaben und grünen CI-Checks (`backend`, `mobile`) **Squash and merge** klicken. Das Issue schließt sich von selbst und die Karte wandert nach **Done**.
 
 Noch nicht fertig, aber Feedback gewünscht? Den PR als **Draft** öffnen; die Karte bleibt in **In progress**.
 
