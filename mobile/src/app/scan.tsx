@@ -17,11 +17,16 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import PdfPreview from '@/components/PdfPreview';
+import { useAttachments } from '@/context/attachments';
+
 const FLASH_ICON = { off: 'flash-off', auto: 'flash-outline', on: 'flash' } as const;
 const NEXT_FLASH = { off: 'auto', auto: 'on', on: 'off' } as const;
+const FLASH_LABEL = { off: 'aus', auto: 'automatisch', on: 'an' } as const;
 
 export default function ScanScreen() {
   const router = useRouter();
+  const { addAttachment } = useAttachments();
   const [image, setImage] = useState<string | null>(null);
   const [permission, requestPermission, getPermission] = useCameraPermissions();
   const cameraRef = useRef<CameraView>(null);
@@ -113,21 +118,34 @@ export default function ScanScreen() {
     return (
       <View style={styles.container}>
         {pdfName ? (
-          <View style={styles.pdfPreview}>
-            <Ionicons name="document-text-outline" size={80} color="#FFFFFF" />
-            <Text style={styles.closeText}>{pdfName}</Text>
+          <View
+            style={[
+              styles.pdfPreview,
+              { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 96 },
+            ]}
+          >
+            <Text style={styles.pdfName} numberOfLines={1}>
+              {pdfName}
+            </Text>
+            <View style={styles.pdfPage}>
+              <PdfPreview uri={image} interactive />
+            </View>
           </View>
         ) : (
           <Image source={{ uri: image }} style={styles.preview} resizeMode="contain" />
         )}
 
         <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 16 }]}>
-          <Pressable style={styles.actionButton} onPress={retake}>
+          <Pressable style={styles.actionButton} onPress={retake} accessibilityRole="button">
             <Text style={styles.actionText}>Nochmal</Text>
           </Pressable>
           <Pressable
             style={[styles.actionButton, styles.primaryButton]}
-            onPress={() => router.back()}
+            accessibilityRole="button"
+            onPress={() => {
+              addAttachment({ uri: image, pdfName });
+              router.back();
+            }}
           >
             <Text style={[styles.actionText, styles.primaryText]}>Verwenden</Text>
           </Pressable>
@@ -152,7 +170,11 @@ export default function ScanScreen() {
           <Text style={styles.permissionText}>
             Quitt braucht Zugriff auf die Kamera, um Belege zu fotografieren.
           </Text>
-          <Pressable style={styles.actionButton} onPress={handlePermission}>
+          <Pressable
+            style={styles.actionButton}
+            onPress={handlePermission}
+            accessibilityRole="button"
+          >
             <Text style={styles.actionText}>
               {permission.canAskAgain ? 'Zugriff erlauben' : 'Einstellungen öffnen'}
             </Text>
@@ -160,37 +182,11 @@ export default function ScanScreen() {
         </View>
       )}
 
-      <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 16 }]}>
-        <Pressable
-          style={styles.sideButton}
-          onPress={pickImage}
-          accessibilityLabel="Foto aus Galerie"
-        >
-          <Ionicons name="images-outline" size={28} color="#FFFFFF" />
-        </Pressable>
-
-        <Pressable
-          style={[styles.shutter, (!cameraReady || isTaking) && styles.shutterLoading]}
-          onPress={takePhoto}
-          disabled={!cameraReady || isTaking}
-          accessibilityLabel="Foto aufnehmen"
-        >
-          {isTaking && <ActivityIndicator color="#FFFFFF" />}
-        </Pressable>
-
-        <Pressable
-          style={styles.sideButton}
-          onPress={pickDocument}
-          accessibilityLabel="Dateien auswählen"
-        >
-          <Ionicons name="document-outline" size={28} color="#FFFFFF" />
-        </Pressable>
-      </View>
-
       <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
         <Pressable
           style={styles.sideButton}
           onPress={() => router.back()}
+          accessibilityRole="button"
           accessibilityLabel="Schließen"
         >
           <Ionicons name="close" size={30} color="#FFFFFF" />
@@ -200,9 +196,41 @@ export default function ScanScreen() {
           style={styles.sideButton}
           onPress={() => setFlash(NEXT_FLASH[flash])}
           disabled={!permission.granted}
-          accessibilityLabel="Blitz umschalten"
+          accessibilityRole="button"
+          accessibilityLabel="Blitz"
+          accessibilityValue={{ text: FLASH_LABEL[flash] }}
         >
           <Ionicons name={FLASH_ICON[flash]} size={26} color="#FFFFFF" />
+        </Pressable>
+      </View>
+
+      <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 16 }]}>
+        <Pressable
+          style={styles.sideButton}
+          onPress={pickImage}
+          accessibilityRole="button"
+          accessibilityLabel="Foto aus Galerie"
+        >
+          <Ionicons name="images-outline" size={28} color="#FFFFFF" />
+        </Pressable>
+
+        <Pressable
+          style={[styles.shutter, (!cameraReady || isTaking) && styles.shutterLoading]}
+          onPress={takePhoto}
+          disabled={!cameraReady || isTaking}
+          accessibilityRole="button"
+          accessibilityLabel="Foto aufnehmen"
+        >
+          {isTaking && <ActivityIndicator color="#FFFFFF" />}
+        </Pressable>
+
+        <Pressable
+          style={styles.sideButton}
+          onPress={pickDocument}
+          accessibilityRole="button"
+          accessibilityLabel="Dateien auswählen"
+        >
+          <Ionicons name="document-outline" size={28} color="#FFFFFF" />
         </Pressable>
       </View>
     </View>
@@ -213,9 +241,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#000000',
-  },
-  closeText: {
-    color: '#FFFFFF',
   },
   permissionBox: {
     flex: 1,
@@ -276,9 +301,17 @@ const styles = StyleSheet.create({
   },
   pdfPreview: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
+    gap: 8,
+  },
+  pdfName: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    paddingHorizontal: 16,
+  },
+  pdfPage: {
+    flex: 1,
+    marginHorizontal: 8,
+    backgroundColor: '#FFFFFF',
   },
   actionButton: {
     paddingVertical: 12,
