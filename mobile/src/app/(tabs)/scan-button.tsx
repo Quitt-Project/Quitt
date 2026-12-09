@@ -13,7 +13,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { createEntry } from '@/api/entries';
+import { createEntry, uploadPhoto } from '@/api/entries';
 import { ApiError } from '@/api/client';
 import type { EntryFormData } from '@/components/EntryForm';
 import { useAuth } from '@/context/AuthContext';
@@ -36,11 +36,25 @@ export default function CaptureScreen() {
     if (!token) return;
     setSaving(true);
     try {
-      await createEntry(token, data);
+      const entry = await createEntry(token, data);
+      let failed = 0;
+      for (const attachment of attachments) {
+        try {
+          await uploadPhoto(token, entry.id, attachment);
+        } catch (error) {
+          console.warn('uploadPhoto failed', error);
+          failed += 1;
+        }
+      }
       clearAttachments();
       setFromKey((key) => key + 1);
       AccessibilityInfo.announceForAccessibility('Beleg gespeichert');
-      Alert.alert('Gespeichert', 'Dein Beleg wurde gespeichert.');
+      Alert.alert(
+        'Gespeichert',
+        failed > 0
+          ? `Dein Beleg wurde gespeichert, aber ${failed} von ${attachments.length} Anhängen konnten nicht hochgeladen werden.`
+          : 'Dein Beleg wurde gespeichert.',
+      );
     } catch (error) {
       const message =
         error instanceof ApiError && error.status === 0
