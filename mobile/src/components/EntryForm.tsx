@@ -12,7 +12,7 @@ import {
   View,
 } from 'react-native';
 
-const MAX_FONT_SCALE = 2;
+export const MAX_FONT_SCALE = 2;
 
 export type EntryFormData = {
   amount: number; // in Cent

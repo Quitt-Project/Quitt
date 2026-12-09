@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   ActivityIndicator,
-  Modal,
+  BackHandler,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -12,59 +13,27 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ApiError } from '@/api/client';
 import { type Entry, listEntries } from '@/api/entries';
-import { CATEGORIES } from '@/components/EntryForm';
+import { CATEGORIES, MAX_FONT_SCALE } from '@/components/EntryForm';
 import { useAuth } from '@/context/AuthContext';
-
-const CATEGORY_LABELS: Record<string, string> = Object.fromEntries(
-  CATEGORIES.map((item) => [item.key, item.label]),
-);
-
-function parseDate(isoDate: string): Date {
-  const [year, month, day] = isoDate.split('-').map(Number);
-  return new Date(year, month - 1, day);
-}
-
-function formatEuro(cents: number): string {
-  return (cents / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
-}
-
-function entryTitle(entry: Entry): string {
-  return entry.note ?? CATEGORY_LABELS[entry.category] ?? entry.category;
-}
-
-type Section = { key: string; title: string; total: number; count: number; data: Entry[] };
-
-function groupedByMonth(entries: Entry[]): Section[] {
-  const sorted = [...entries].sort(
-    (a, b) => b.entry_date.localeCompare(a.entry_date) || b.id - a.id,
-  );
-
-  const sections: Section[] = [];
-  for (const entry of sorted) {
-    const key = entry.entry_date.slice(0, 7);
-    let section = sections.at(-1);
-    if (!section || section.key !== key) {
-      const title = parseDate(entry.entry_date).toLocaleDateString('de-DE', {
-        month: 'long',
-        year: 'numeric',
-      });
-      section = { key, title, total: 0, count: 0, data: [] };
-      sections.push(section);
-    }
-    section.data.push(entry);
-    section.total += entry.amount ?? 0;
-    section.count += 1;
-  }
-  return sections;
-}
+import { announce } from '@/utils/accessibility';
+import {
+  filterEntries,
+  formatEuro,
+  groupedByMonth,
+  parseDate,
+  CATEGORY_LABELS,
+} from '@/utils/receipts';
 
 export default function Belege() {
   const { token } = useAuth();
+  const { fontScale } = useWindowDimensions();
+  const largeText = fontScale > 1.3;
   const [entries, setEntries] = useState<Entry[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -73,19 +42,41 @@ export default function Belege() {
   const [search, setSearch] = useState('');
   const [year, setYear] = useState(new Date().getFullYear());
   const [showYearPicker, setShowYearPicker] = useState(false);
+  const yearSheetTitleRef = useRef<ComponentRef<typeof Text>>(null);
   const [collapsed, setCollapsed] = useState<string[]>([]);
 
+  useEffect(() => {
+    if (!showYearPicker) return;
+    const timer = setTimeout(() => {
+      if (yearSheetTitleRef.current) {
+        AccessibilityInfo.sendAccessibilityEvent(yearSheetTitleRef.current, 'focus');
+      }
+    }, 100);
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setShowYearPicker(false);
+      return true;
+    });
+    return () => {
+      clearTimeout(timer);
+      subscription.remove();
+    };
+  }, [showYearPicker]);
+
   const load = useCallback(async () => {
-    if (!token) return;
+    if (!token) {
+      setLoading(false);
+      return;
+    }
     try {
       setError(null);
       setEntries(await listEntries(token));
     } catch (err) {
-      setError(
+      const message =
         err instanceof ApiError && err.status === 0
           ? 'Der Server ist nicht erreichbar. Prüf deine Verbindung.'
-          : 'Die Belege konnten nicht geladen werden.',
-      );
+          : 'Die Belege konnten nicht geladen werden.';
+      setError(message);
+      announce(message);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -104,19 +95,15 @@ export default function Belege() {
     return [...all].sort((a, b) => b - a);
   }, [entries]);
 
-  const sections = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    const visible = entries.filter((entry) => {
-      if (Number(entry.entry_date.slice(0, 4)) !== year) return false;
-      if (filter !== 'all' && entry.category !== filter) return false;
-      if (!query) return true;
-      const category = (CATEGORY_LABELS[entry.category] ?? entry.category).toLowerCase();
-      return (entry.note ?? '').toLowerCase().includes(query) || category.includes(query);
-    });
-    return groupedByMonth(visible).map((section) =>
-      collapsed.includes(section.key) ? { ...section, data: [] } : section,
-    );
-  }, [entries, filter, search, year, collapsed]);
+  const searching = search.trim() !== '';
+
+  const sections = useMemo(
+    () =>
+      groupedByMonth(filterEntries(entries, year, filter, search)).map((section) =>
+        !searching && collapsed.includes(section.key) ? { ...section, data: [] } : section,
+      ),
+    [entries, filter, search, year, collapsed, searching],
+  );
 
   const toggleSection = (key: string) => {
     setCollapsed((current) =>
@@ -125,156 +112,219 @@ export default function Belege() {
   };
 
   const filters = [{ key: 'all', label: 'Alle' }, ...CATEGORIES];
-  const hasFilter = filter !== 'all' || search.trim() !== '';
+  const hasFilter = filter !== 'all' || searching;
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <View style={styles.header}>
-        <Text style={styles.title} accessibilityRole="header">
-          Belege
-        </Text>
-        <Pressable
-          style={styles.yearButton}
-          onPress={() => setShowYearPicker(true)}
-          accessibilityRole="button"
-          accessibilityLabel={`Jahr ${year}`}
-          accessibilityHint="Öffnet die Auswahl des Jahres"
-        >
-          <Text style={styles.yearText}>{year}</Text>
-        </Pressable>
-      </View>
-
-      <View style={styles.searchBox}>
-        <Ionicons name="search" size={20} color="#52525B" />
-        <TextInput
-          style={styles.searchInput}
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Belege durchsuchen"
-          placeholderTextColor="#71717A"
-          returnKeyType="search"
-          clearButtonMode="while-editing"
-          accessibilityLabel="Belege durchsuchen"
-        />
-      </View>
-
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.filterScroll}
-        contentContainerStyle={styles.filterRow}
+      <View
+        style={styles.content}
+        accessibilityElementsHidden={showYearPicker}
+        importantForAccessibility={showYearPicker ? 'no-hide-descendants' : 'auto'}
       >
-        {filters.map((item) => {
-          const selected = filter === item.key;
-          return (
-            <Pressable
-              key={item.key}
-              onPress={() => setFilter(item.key)}
-              style={[styles.chip, selected && styles.chipSelected]}
-              accessibilityRole="button"
-              accessibilityState={{ selected }}
-            >
-              <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
-                {item.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+        <View style={[styles.header, largeText && styles.stacked]}>
+          <Text
+            style={styles.title}
+            accessibilityRole="header"
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
+          >
+            Belege
+          </Text>
+          <Pressable
+            style={styles.yearButton}
+            onPress={() => setShowYearPicker(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`Jahr ${year}`}
+            accessibilityHint="Öffnet die Auswahl des Jahres"
+          >
+            <Text style={styles.yearText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+              {year}
+            </Text>
+          </Pressable>
+        </View>
 
-      {loading ? (
-        <ActivityIndicator style={styles.center} color="#18181B" />
-      ) : (
-        <SectionList
-          sections={sections}
-          keyExtractor={(item) => String(item.id)}
-          contentContainerStyle={styles.listContent}
-          stickySectionHeadersEnabled={false}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => {
-                setRefreshing(true);
-                load();
-              }}
-            />
-          }
-          renderSectionHeader={({ section }) => {
-            const isCollapsed = collapsed.includes(section.key);
+        <View style={styles.searchBox}>
+          <Ionicons
+            name="search"
+            size={20}
+            color="#52525B"
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+          />
+          <TextInput
+            style={styles.searchInput}
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Belege durchsuchen"
+            placeholderTextColor="#71717A"
+            returnKeyType="search"
+            clearButtonMode="while-editing"
+            accessibilityLabel="Belege durchsuchen"
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
+          />
+        </View>
+
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.filterScroll}
+          contentContainerStyle={styles.filterRow}
+        >
+          {filters.map((item) => {
+            const selected = filter === item.key;
             return (
               <Pressable
-                style={styles.sectionHeader}
-                onPress={() => toggleSection(section.key)}
+                key={item.key}
+                onPress={() => setFilter(item.key)}
+                style={[styles.chip, selected && styles.chipSelected]}
                 accessibilityRole="button"
-                accessibilityLabel={`${section.title}, ${section.count} Belege, ${formatEuro(section.total)}`}
-                accessibilityState={{ expanded: !isCollapsed }}
-                accessibilityHint={isCollapsed ? 'Klappt den Monat auf' : 'Klappt den Monat zu'}
+                accessibilityState={{ selected }}
               >
-                <View style={styles.sectionTitleRow}>
-                  <Ionicons
-                    name={isCollapsed ? 'chevron-forward' : 'chevron-down'}
-                    size={18}
-                    color="#3F3F46"
-                  />
-                  <Text style={styles.sectionTitle}>{section.title}</Text>
-                </View>
-                <Text style={styles.sectionTotal}>{formatEuro(section.total)}</Text>
+                <Text
+                  style={[styles.chipText, selected && styles.chipTextSelected]}
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
+                >
+                  {item.label}
+                </Text>
               </Pressable>
             );
-          }}
-          renderItem={({ item }) => {
-            const category = CATEGORY_LABELS[item.category] ?? item.category;
-            const date = parseDate(item.entry_date).toLocaleDateString('de-DE');
-            const amount = item.amount !== null ? formatEuro(item.amount) : '–';
-            return (
-              <View
-                style={styles.row}
-                accessible
-                accessibilityLabel={`${entryTitle(item)}, ${category}, ${date}, ${amount}`}
-              >
-                <View style={styles.rowText}>
-                  <Text style={styles.rowTitle} numberOfLines={1}>
-                    {entryTitle(item)}
+          })}
+        </ScrollView>
+        {error && (
+          <View style={styles.errorBanner} accessibilityRole="alert">
+            <Ionicons
+              name="alert-circle"
+              size={20}
+              color="#B91C1C"
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+            />
+            <Text style={styles.errorText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+              {error}
+            </Text>
+          </View>
+        )}
+
+        {loading ? (
+          <ActivityIndicator
+            style={styles.center}
+            color="#18181B"
+            accessibilityLabel="Belege werden geladen"
+          />
+        ) : (
+          <SectionList
+            sections={sections}
+            keyExtractor={(item) => String(item.id)}
+            contentContainerStyle={styles.listContent}
+            stickySectionHeadersEnabled={false}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            refreshControl={
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={() => {
+                  setRefreshing(true);
+                  load();
+                }}
+              />
+            }
+            renderSectionHeader={({ section }) => {
+              const isCollapsed = !searching && collapsed.includes(section.key);
+              return (
+                <Pressable
+                  style={[styles.sectionHeader, largeText && styles.stacked]}
+                  onPress={() => toggleSection(section.key)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${section.title}, ${section.count} ${section.count === 1 ? 'Beleg' : 'Belege'}, ${formatEuro(section.total)}`}
+                  accessibilityState={{ expanded: !isCollapsed }}
+                  accessibilityHint={isCollapsed ? 'Klappt den Monat auf' : 'Klappt den Monat zu'}
+                >
+                  <View style={styles.sectionTitleRow}>
+                    <Ionicons
+                      name={isCollapsed ? 'chevron-forward' : 'chevron-down'}
+                      size={18}
+                      color="#3F3F46"
+                    />
+                    <Text style={styles.sectionTitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                      {section.title}
+                    </Text>
+                  </View>
+                  <Text style={styles.sectionTotal} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                    {formatEuro(section.total)}
                   </Text>
-                  <Text style={styles.rowMeta}>
-                    {category} · {date}
+                </Pressable>
+              );
+            }}
+            renderItem={({ item }) => {
+              const category = CATEGORY_LABELS[item.category] ?? item.category;
+              const date = parseDate(item.entry_date).toLocaleDateString('de-DE');
+              const title = item.note ?? category;
+              const meta = item.note ? `${category} · ${date}` : date;
+              const amount = item.amount !== null ? formatEuro(item.amount) : '–';
+              const amountLabel = item.amount !== null ? amount : 'kein Betrag';
+              return (
+                <View
+                  style={[styles.row, largeText && styles.stacked]}
+                  accessible
+                  accessibilityLabel={[item.note, category, date, amountLabel]
+                    .filter(Boolean)
+                    .join(', ')}
+                >
+                  <View style={styles.rowText}>
+                    <Text
+                      style={styles.rowTitle}
+                      numberOfLines={largeText ? undefined : 1}
+                      maxFontSizeMultiplier={MAX_FONT_SCALE}
+                    >
+                      {title}
+                    </Text>
+                    <Text style={styles.rowMeta} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                      {meta}
+                    </Text>
+                  </View>
+                  <Text style={styles.rowAmount} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                    {amount}
                   </Text>
                 </View>
-                <Text style={styles.rowAmount}>{amount}</Text>
-              </View>
-            );
-          }}
-          ListEmptyComponent={
-            <View style={styles.empty}>
-              <Text style={styles.emptyTitle}>
-                {error ?? (hasFilter ? 'Keine passenden Belege' : `Noch keine Belege in ${year}`)}
-              </Text>
-              {!error && !hasFilter && (
-                <Text style={styles.emptyText}>
-                  Tippe unten auf die Kamera, um einen Beleg zu erfassen.
-                </Text>
-              )}
-            </View>
-          }
-        />
-      )}
+              );
+            }}
+            ListEmptyComponent={
+              error && entries.length === 0 ? undefined : (
+                <View style={styles.empty}>
+                  <Text style={styles.emptyTitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                    {hasFilter ? 'Keine passenden Belege' : `Noch keine Belege in ${year}`}
+                  </Text>
+                  {!hasFilter && (
+                    <Text style={styles.emptyText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                      Tippe unten auf die Kamera, um einen Beleg zu erfassen.
+                    </Text>
+                  )}
+                </View>
+              )
+            }
+          />
+        )}
+      </View>
 
-      <Modal
-        visible={showYearPicker}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowYearPicker(false)}
-      >
-        <Pressable
+      {showYearPicker && (
+        <View
           style={styles.backdrop}
-          onPress={() => setShowYearPicker(false)}
-          accessibilityRole="button"
-          accessibilityLabel="Jahresauswahl schließen"
+          accessibilityViewIsModal
+          onAccessibilityEscape={() => setShowYearPicker(false)}
         >
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setShowYearPicker(false)}
+            accessible={false}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          />
           <View style={styles.yearSheet}>
-            <Text style={styles.yearSheetTitle} accessibilityRole="header">
+            <Text
+              ref={yearSheetTitleRef}
+              style={styles.yearSheetTitle}
+              accessibilityRole="header"
+              maxFontSizeMultiplier={MAX_FONT_SCALE}
+            >
               Jahr wählen
             </Text>
             {years.map((item) => {
@@ -290,15 +340,27 @@ export default function Belege() {
                   accessibilityRole="radio"
                   accessibilityState={{ checked: selected }}
                 >
-                  <Text style={[styles.yearOptionText, selected && styles.chipTextSelected]}>
+                  <Text
+                    style={[styles.yearOptionText, selected && styles.chipTextSelected]}
+                    maxFontSizeMultiplier={MAX_FONT_SCALE}
+                  >
                     {item}
                   </Text>
                 </Pressable>
               );
             })}
+            <Pressable
+              style={styles.yearCancel}
+              onPress={() => setShowYearPicker(false)}
+              accessibilityRole="button"
+            >
+              <Text style={styles.yearCancelText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                Abbrechen
+              </Text>
+            </Pressable>
           </View>
-        </Pressable>
-      </Modal>
+        </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -315,7 +377,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 28, fontWeight: '700', color: '#18181B' },
   yearButton: {
     minHeight: 44,
-    minWidth: 72,
+    minWidth: 88,
     paddingHorizontal: 14,
     borderWidth: 2,
     borderColor: '#18181B',
@@ -335,7 +397,7 @@ const styles = StyleSheet.create({
     borderColor: '#18181B',
   },
   searchInput: { flex: 1, fontSize: 16, color: '#18181B', paddingVertical: 10 },
-  filterScroll: { flexGrow: 0, marginTop: 12 },
+  filterScroll: { flexGrow: 0, flexShrink: 0, marginTop: 12 },
   filterRow: { gap: 8, paddingHorizontal: 16 },
   chip: {
     minHeight: 44,
@@ -359,8 +421,20 @@ const styles = StyleSheet.create({
     borderBottomWidth: 2,
     borderBottomColor: '#18181B',
   },
-  sectionTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  sectionTitle: { fontSize: 16, fontWeight: '600', color: '#3F3F46' },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 12,
+    marginHorizontal: 16,
+    padding: 12,
+    borderWidth: 2,
+    borderColor: '#B91C1C',
+    backgroundColor: '#FEF2F2',
+  },
+  errorText: { flex: 1, fontSize: 15, fontWeight: '600', color: '#B91C1C' },
+  sectionTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
+  sectionTitle: { fontSize: 16, fontWeight: '600', color: '#3F3F46', flexShrink: 1 },
   sectionTotal: { fontSize: 16, fontWeight: '600', color: '#3F3F46' },
   row: {
     flexDirection: 'row',
@@ -370,15 +444,21 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#D4D4D8',
   },
-  rowText: { flex: 1, gap: 2 },
+  rowText: { flexGrow: 1, flexShrink: 1, gap: 2 },
   rowTitle: { fontSize: 16, fontWeight: '600', color: '#18181B' },
   rowMeta: { fontSize: 14, color: '#52525B' },
   rowAmount: { fontSize: 16, fontWeight: '600', color: '#18181B' },
+  stacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 4 },
   empty: { alignItems: 'center', marginTop: 48, gap: 8, paddingHorizontal: 24 },
   emptyTitle: { fontSize: 18, fontWeight: '600', color: '#18181B', textAlign: 'center' },
   emptyText: { fontSize: 15, color: '#52525B', textAlign: 'center' },
+  content: { flex: 1 },
   backdrop: {
-    flex: 1,
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     justifyContent: 'center',
     padding: 32,
     backgroundColor: 'rgba(0,0,0,0.4)',
@@ -394,4 +474,11 @@ const styles = StyleSheet.create({
   },
   yearOptionSelected: { backgroundColor: '#18181B' },
   yearOptionText: { fontSize: 16, fontWeight: '600', color: '#18181B' },
+  yearCancel: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  yearCancelText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#18181B',
+    textDecorationLine: 'underline',
+  },
 });
