@@ -22,6 +22,7 @@ import { useAttachments } from '@/context/attachments';
 
 const FLASH_ICON = { off: 'flash-off', auto: 'flash-outline', on: 'flash' } as const;
 const NEXT_FLASH = { off: 'auto', auto: 'on', on: 'off' } as const;
+const FLASH_LABEL = { off: 'aus', auto: 'automatisch', on: 'an' } as const;
 
 export default function ScanScreen() {
   const router = useRouter();
@@ -181,6 +182,28 @@ export default function ScanScreen() {
         </View>
       )}
 
+      <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
+        <Pressable
+          style={styles.sideButton}
+          onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel="Schließen"
+        >
+          <Ionicons name="close" size={30} color="#FFFFFF" />
+        </Pressable>
+
+        <Pressable
+          style={styles.sideButton}
+          onPress={() => setFlash(NEXT_FLASH[flash])}
+          disabled={!permission.granted}
+          accessibilityRole="button"
+          accessibilityLabel="Blitz"
+          accessibilityValue={{ text: FLASH_LABEL[flash] }}
+        >
+          <Ionicons name={FLASH_ICON[flash]} size={26} color="#FFFFFF" />
+        </Pressable>
+      </View>
+
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 16 }]}>
         <Pressable
           style={styles.sideButton}
@@ -208,27 +231,6 @@ export default function ScanScreen() {
           accessibilityLabel="Dateien auswählen"
         >
           <Ionicons name="document-outline" size={28} color="#FFFFFF" />
-        </Pressable>
-      </View>
-
-      <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
-        <Pressable
-          style={styles.sideButton}
-          onPress={() => router.back()}
-          accessibilityRole="button"
-          accessibilityLabel="Schließen"
-        >
-          <Ionicons name="close" size={30} color="#FFFFFF" />
-        </Pressable>
-
-        <Pressable
-          style={styles.sideButton}
-          onPress={() => setFlash(NEXT_FLASH[flash])}
-          disabled={!permission.granted}
-          accessibilityRole="button"
-          accessibilityLabel="Blitz umschalten"
-        >
-          <Ionicons name={FLASH_ICON[flash]} size={26} color="#FFFFFF" />
         </Pressable>
       </View>
     </View>
