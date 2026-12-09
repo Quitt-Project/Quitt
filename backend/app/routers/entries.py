@@ -3,7 +3,8 @@ from sqlmodel import Session, select
 
 from app.database import SessionDependency
 from app.dependencies import CurrentUserDependency
-from app.models import Entry, User
+from app.models import Entry, EntryPhoto, User
+from app.photo_storage import delete_photo_file
 from app.schemas.entry import EntryCreate, EntryResponse, EntryUpdate
 
 router = APIRouter(
@@ -129,5 +130,17 @@ def delete_entry(
         current_user,
     )
 
+    photos = session.exec(
+        select(EntryPhoto).where(EntryPhoto.entry_id == entry.id)
+    ).all()
+
+    photo_filenames = []
+
+    for photo in photos:
+        photo_filenames.append(photo.file_path)
+
     session.delete(entry)
     session.commit()
+
+    for filename in photo_filenames:
+        delete_photo_file(filename)

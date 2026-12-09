@@ -9,6 +9,7 @@ from sqlalchemy import event
 from sqlmodel import Session, SQLModel, create_engine
 from sqlmodel.pool import StaticPool
 
+from app import photo_storage
 from app.database import get_session
 from app.main import app
 
@@ -49,3 +50,15 @@ def session():
     with Session(test_engine) as session:
         yield session
     SQLModel.metadata.drop_all(test_engine)
+
+
+@pytest.fixture(autouse=True)
+def use_temporary_photo_directory(
+    tmp_path,
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        photo_storage,
+        "PHOTO_DIR",
+        str(tmp_path),
+    )
