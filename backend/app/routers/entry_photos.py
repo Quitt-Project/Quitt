@@ -104,7 +104,9 @@ def list_photos(
     )
 
     photos = session.exec(
-        select(EntryPhoto).where(EntryPhoto.entry_id == entry_id)
+        select(EntryPhoto)
+        .where(EntryPhoto.entry_id == entry_id)
+        .order_by(EntryPhoto.created_at, EntryPhoto.id)
     ).all()
 
     return photos

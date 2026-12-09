@@ -1,4 +1,5 @@
 from io import BytesIO
+from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
@@ -871,3 +872,26 @@ def test_upload_rejects_eleventh_attachment(
     assert response.status_code == 422
     assert response.json() == {"detail": "An entry can have at most 10 attachments"}
     assert len(list(tmp_path.iterdir())) == 10
+
+
+def test_upload_rejects_oversized_request(
+    client: TestClient,
+    tmp_path,
+):
+    token, entry_id = create_receipt_and_login(client)
+
+    oversized_content = b"x" * 5_100_001
+
+    with patch("app.routers.entry_photos.validate_photo") as mock_validate:
+        response = upload_photo(
+            client,
+            token,
+            entry_id,
+            oversized_content,
+            "image/jpeg",
+            ".jpg",
+        )
+
+    assert response.status_code == 413
+    mock_validate.assert_not_called()
+    assert list(tmp_path.iterdir()) == []
