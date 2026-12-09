@@ -34,7 +34,7 @@ function getErrorMessage(error: unknown): string {
 }
 
 export default function LoginScreen() {
-  const { signIn, sessionExpired, clearSessionExpired } = useAuth();
+  const { signIn, sessionExpired } = useAuth();
   const insets = useSafeAreaInsets();
   const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
 
@@ -51,8 +51,6 @@ export default function LoginScreen() {
       announce(SESSION_EXPIRED_MESSAGE);
     }
   }, [sessionExpired]);
-
-  useEffect(() => clearSessionExpired, [clearSessionExpired]);
 
   const handleLogin = async () => {
     const trimmedEmail = email.trim();

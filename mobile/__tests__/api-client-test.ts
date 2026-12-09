@@ -16,7 +16,7 @@ afterEach(() => {
 });
 
 describe('apiRequest 401 handling', () => {
-  test('calls the unauthorized handler on 401 with a token', async () => {
+  test('calls the unauthorized handler with the token on 401', async () => {
     const handler = jest.fn();
     setUnauthorizedHandler(handler);
     mockFetch(401, { detail: 'Could not validate credentials' });
@@ -25,6 +25,7 @@ describe('apiRequest 401 handling', () => {
       status: 401,
     });
     expect(handler).toHaveBeenCalledTimes(1);
+    expect(handler).toHaveBeenCalledWith('expired-token');
   });
 
   test('does not call the handler on 401 without a token (wrong password)', async () => {

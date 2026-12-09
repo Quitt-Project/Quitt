@@ -1,12 +1,4 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useRef,
-  useEffect,
-  useState,
-  type ReactNode,
-} from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { getMe, login, register, type User } from '@/api/auth';
 import { ApiError, setUnauthorizedHandler } from '@/api/client';
@@ -20,7 +12,6 @@ type AuthContextValue = {
   signUp: (name: string, email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   sessionExpired: boolean;
-  clearSessionExpired: () => void;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -30,21 +21,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [sessionExpired, setSessionExpired] = useState(false);
+  // Current token, updated together with `token` so the 401 handler never sees a stale value
   const tokenRef = useRef<string | null>(null);
 
   useEffect(() => {
-    tokenRef.current = token;
-  }, [token]);
-
-  useEffect(() => {
-    setUnauthorizedHandler(() => {
-      // Several requests can fail with 401 at once: handle only the first one
-      if (!tokenRef.current) {
+    setUnauthorizedHandler((failedToken) => {
+      // Handle only a 401 for the current token: skips repeated parallel 401s
+      // and late 401s from an old token after a new login
+      if (failedToken !== tokenRef.current) {
         return;
       }
       tokenRef.current = null;
       setSessionExpired(true);
-      void tokenStorage.deleteToken().catch(() => {});
+      void tokenStorage.deleteToken().catch((error) => {
+        console.warn('Failed to delete token', error);
+      });
       setToken(null);
       setUser(null);
     });
@@ -62,6 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
 
         const currentUser = await getMe(savedToken);
+        tokenRef.current = savedToken;
         setToken(savedToken);
         setUser(currentUser);
       } catch (error) {
@@ -84,6 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const currentUser = await getMe(newToken);
 
     await tokenStorage.setToken(newToken);
+    tokenRef.current = newToken;
     setToken(newToken);
     setUser(currentUser);
     setSessionExpired(false);
@@ -100,12 +93,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       console.warn('Failed to delete token', error);
     } finally {
+      tokenRef.current = null;
       setToken(null);
       setUser(null);
+      setSessionExpired(false);
     }
   };
-
-  const clearSessionExpired = useCallback(() => setSessionExpired(false), []);
 
   return (
     <AuthContext.Provider
@@ -117,7 +110,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signIn,
         signOut,
         signUp,
-        clearSessionExpired,
       }}
     >
       {children}
