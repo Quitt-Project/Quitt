@@ -226,6 +226,30 @@ export default function ScanScreen() {
         </View>
       )}
 
+      <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
+        <Pressable
+          style={styles.sideButton}
+          onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel="Schließen"
+          accessibilityHint="Schließt die Kamera ohne Foto"
+        >
+          <Ionicons name="close" size={30} color="#FFFFFF" />
+        </Pressable>
+
+        <Pressable
+          style={styles.sideButton}
+          onPress={() => setFlash(NEXT_FLASH[flash])}
+          disabled={!permission.granted}
+          accessibilityRole="button"
+          accessibilityLabel="Blitz"
+          accessibilityValue={{ text: FLASH_LABEL[flash] }}
+          accessibilityHint="Wechselt zwischen aus, automatisch und an"
+        >
+          <Ionicons name={FLASH_ICON[flash]} size={26} color="#FFFFFF" />
+        </Pressable>
+      </View>
+
       <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 16 }]}>
         <Pressable
           style={styles.sideButton}
@@ -257,30 +281,6 @@ export default function ScanScreen() {
           accessibilityHint="Wählt ein Foto oder eine PDF aus deinen Dateien"
         >
           <Ionicons name="document-outline" size={28} color="#FFFFFF" />
-        </Pressable>
-      </View>
-
-      <View style={[styles.topBar, { paddingTop: insets.top + 8 }]}>
-        <Pressable
-          style={styles.sideButton}
-          onPress={() => router.back()}
-          accessibilityRole="button"
-          accessibilityLabel="Schließen"
-          accessibilityHint="Schließt die Kamera ohne Foto"
-        >
-          <Ionicons name="close" size={30} color="#FFFFFF" />
-        </Pressable>
-
-        <Pressable
-          style={styles.sideButton}
-          onPress={() => setFlash(NEXT_FLASH[flash])}
-          disabled={!permission.granted}
-          accessibilityRole="button"
-          accessibilityLabel="Blitz"
-          accessibilityValue={{ text: FLASH_LABEL[flash] }}
-          accessibilityHint="Wechselt zwischen aus, automatisch und an"
-        >
-          <Ionicons name={FLASH_ICON[flash]} size={26} color="#FFFFFF" />
         </Pressable>
       </View>
     </View>
