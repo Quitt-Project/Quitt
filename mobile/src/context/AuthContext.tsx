@@ -1,7 +1,15 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useRef,
+  useEffect,
+  useState,
+  type ReactNode,
+} from 'react';
 
 import { getMe, login, register, type User } from '@/api/auth';
-import { ApiError } from '@/api/client';
+import { ApiError, setUnauthorizedHandler } from '@/api/client';
 import * as tokenStorage from '@/storage/token';
 
 type AuthContextValue = {
@@ -11,6 +19,8 @@ type AuthContextValue = {
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (name: string, email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
+  sessionExpired: boolean;
+  clearSessionExpired: () => void;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -19,6 +29,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [sessionExpired, setSessionExpired] = useState(false);
+  const tokenRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    tokenRef.current = token;
+  }, [token]);
+
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      // Several requests can fail with 401 at once: handle only the first one
+      if (!tokenRef.current) {
+        return;
+      }
+      tokenRef.current = null;
+      setSessionExpired(true);
+      void tokenStorage.deleteToken().catch(() => {});
+      setToken(null);
+      setUser(null);
+    });
+
+    return () => setUnauthorizedHandler(null);
+  }, []);
 
   useEffect(() => {
     async function restoreSession() {
@@ -54,6 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await tokenStorage.setToken(newToken);
     setToken(newToken);
     setUser(currentUser);
+    setSessionExpired(false);
   };
 
   const signUp = async (name: string, email: string, password: string) => {
@@ -72,8 +105,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const clearSessionExpired = useCallback(() => setSessionExpired(false), []);
+
   return (
-    <AuthContext.Provider value={{ user, token, isLoading, signIn, signOut, signUp }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        token,
+        isLoading,
+        sessionExpired,
+        signIn,
+        signOut,
+        signUp,
+        clearSessionExpired,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

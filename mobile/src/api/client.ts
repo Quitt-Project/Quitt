@@ -7,6 +7,14 @@ type RequestOptions = {
   token?: string | null;
 };
 
+// Called when an authenticated request gets 401 (token expired or invalid).
+// The auth provider registers it and signs the user out.
+let unauthorizedHandler: (() => void) | null = null;
+
+export function setUnauthorizedHandler(handler: (() => void) | null) {
+  unauthorizedHandler = handler;
+}
+
 export class ApiError extends Error {
   status: number;
 
@@ -64,6 +72,10 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   const data = await response.json().catch(() => null);
 
   if (!response.ok) {
+    // Only requests with a token: a wrong password on /login must keep its normal error
+    if (response.status === 401 && options.token) {
+      unauthorizedHandler?.();
+    }
     throw new ApiError(response.status, getErrorMessage(data, response.status));
   }
 
