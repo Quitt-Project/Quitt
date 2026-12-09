@@ -18,3 +18,5 @@ if not JWT_SECRET or len(JWT_SECRET) < 32:
 
 JWT_ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
 JWT_EXPIRE_MINUTES = int(os.getenv("JWT_EXPIRE_MINUTES", "30"))
+
+PHOTO_DIR = os.getenv("PHOTO_DIR", "/data/photos")
