@@ -2,12 +2,27 @@
 
 Rules for branches, commits and pull requests in https://github.com/Quitt-Project/Quitt.
 
+## Branches at a glance
+
+| Branch | What it is | Gets changes from |
+|---|---|---|
+| `main` | the last finished sprint; always works and can be demoed | `dev` at the end of each sprint (and hotfixes) |
+| `dev` | the current sprint; all new work comes together here | feature branches through pull requests |
+| `feat/...`, `fix/...`, ... | one task | is created from `dev` |
+
+```text
+feat/12-api-login ──PR──┐
+fix/15-app-photo  ──PR──┼──> dev ──sprint release PR──> main
+docs/16-readme    ──PR──┘
+```
+
 ## Core rules
 
-1. `main` always works. Nobody pushes to `main` directly.
-2. Every change gets its own branch, created from the latest `main`.
-3. A branch gets into `main` only through a pull request (PR) with one approval.
-4. One branch = one task. Keep branches small and short-lived (a few days at most).
+1. `main` always works. Nobody pushes to `main` directly. `main` only receives merges from `dev` (once per sprint) and hotfixes.
+2. Every change gets its own branch, created from the latest `dev`.
+3. A branch gets into `dev` only through a pull request (PR).
+4. Every PR needs 2 approvals (both other teammates) and green CI checks (`backend` and `mobile`).
+5. One branch = one task. Keep branches small and short-lived (a few days at most).
 
 ## Branch names
 
@@ -34,7 +49,7 @@ Format: `type/area-short-description`
 | Area | Meaning |
 |---|---|
 | `app` | mobile client (`mobile/`, React Native + Expo) |
-| `api` | backend (`api/`, FastAPI) |
+| `api` | backend (`backend/`, FastAPI) |
 | `db` | database models and migrations |
 
 Leave the area out when a change does not belong to one of them (for example `docs/...` or `chore/...`).
@@ -42,12 +57,12 @@ Leave the area out when a change does not belong to one of them (for example `do
 ## Creating a branch
 
 ```bash
-git checkout main
+git checkout dev
 git pull
 git checkout -b feat/app-receipt-form
 ```
 
-Always pull `main` first, so the branch starts from the current state.
+Always pull `dev` first, so the branch starts from the current state.
 
 ## Working on a branch
 
@@ -71,25 +86,26 @@ Format: `type(area): what changed`, in English, present tense, no full stop.
 
 ## Keeping a branch up to date
 
-If `main` has changed while you were working:
+If `dev` has changed while you were working:
 
 ```bash
-git checkout main
+git checkout dev
 git pull
 git checkout feat/app-receipt-form
-git merge main
+git merge dev
 ```
 
 Resolve conflicts on your branch, test, then push. Ask a teammate if a conflict is unclear; do not guess.
 
 ## Pull requests
 
-1. Push the branch and open a PR to `main` on GitHub.
+1. Push the branch and open a PR to `dev` on GitHub (not to `main`).
 2. Title in the same format as a commit message: `feat(app): add receipt form`.
 3. Describe in 2 to 3 sentences what changed and how to test it. Add a screenshot for UI changes. For UI changes, also copy the accessibility checklist (below) into the description and tick it.
-4. Ask one teammate for a review.
-5. After approval, merge with "Squash and merge".
-6. Delete the branch after the merge.
+4. Ask both other teammates for a review. The PR needs 2 approvals.
+5. Wait until the CI checks `backend` and `mobile` are green. If one fails, fix it on your branch and push again.
+6. After 2 approvals and green checks, merge with "Squash and merge".
+7. Delete the branch after the merge.
 
 Not ready yet but want feedback? Open the PR as a draft.
 
@@ -114,19 +130,67 @@ Decision no. 25. Use it for every pull request that changes the UI (area `app`).
 - [ ] New screens were read once with VoiceOver or TalkBack, in a sensible order
 ```
 
+## Sprint release: `dev` -> `main`
+
+At the end of each sprint, `dev` is merged into `main`. Rule: only what can be demoed goes into `main`.
+
+1. **Freeze.** On the last day of the sprint, no new features are merged into `dev`. Only fixes for the release are allowed.
+2. **Check.** Pull `dev`, start the app and the backend, and check that the main flow works.
+3. **Open the PR.** Open a PR from `dev` to `main`. Title: `release: sprint 2`. In the description, list in short what is new in this sprint (one line per merged PR or issue).
+4. **Review.** The release PR also needs 2 approvals and green CI checks.
+5. **Merge.** Merge with "Create a merge commit" (not "Squash and merge"), so the history of every task stays visible in `main`.
+6. **Tag.** Tag the release with the sprint number:
+
+   ```bash
+   git checkout main
+   git pull
+   git tag sprint-2
+   git push origin sprint-2
+   ```
+
+   Or on GitHub: Releases → Draft a new release → new tag `sprint-2`, target `main`.
+
+Something is not finished at the end of the sprint? It stays out of `dev` (keep the PR open) or, if it is already in `dev` but not working, hide it or fix it before the release. It is never moved into `main` half-done.
+
+## Hotfix
+
+A hotfix is a fix for a bug that is already in `main` and cannot wait for the next sprint release.
+
+```bash
+git checkout main
+git pull
+git checkout -b fix/20-app-crash-on-start
+```
+
+1. Create the branch from `main` (not `dev`).
+2. Open a PR into `main`. It needs 2 approvals and green CI checks, like any other PR.
+3. After the merge, bring the fix back into `dev`, so it is not lost with the next release: open a PR from `main` to `dev` (title: `chore: merge hotfix into dev`). `dev` is protected, so this also goes through a PR.
+
 ## Do not
 
-- push directly to `main`
-- use `git push --force` on `main` or on someone else's branch
+- push directly to `main` or `dev`
+- merge feature branches directly into `main`
+- delete `dev`
+- use `git push --force` on `main`, `dev` or on someone else's branch
 - mix several tasks in one branch
 - leave a branch open for weeks
 - work on a teammate's branch without asking
 
-## Recommended GitHub settings for `main`
+## Recommended GitHub settings
 
-Set once under Settings → Branches (or Rules) in the repository:
+Set once by the repo admin under Settings in the repository.
 
-- require a pull request before merging
-- require 1 approval
-- block force pushes
-- automatically delete head branches after merge
+**Default branch** (Settings → General → Default branch): `dev`. New PRs then target `dev` automatically, `git clone` checks out `dev`, and `Closes #12` in a PR description closes the issue when the PR is merged into `dev` (GitHub only does this for the default branch).
+
+**Rulesets** (Settings → Rules → Rulesets), one for `dev` and one for `main`:
+
+| Setting | `dev` | `main` |
+|---|---|---|
+| Require a pull request before merging | yes | yes |
+| Required approvals | 2 | 2 |
+| Required status checks | `backend`, `mobile` | `backend`, `mobile` |
+| Block force pushes | yes | yes |
+| Restrict deletions | yes | yes |
+| Allowed merge methods | Squash | Merge commit |
+
+Also under Settings → General: automatically delete head branches after merge.

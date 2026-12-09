@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/context/AuthContext';
@@ -7,30 +7,51 @@ export default function Profile() {
   const { user, signOut } = useAuth();
   const insets = useSafeAreaInsets();
 
+  const name = user?.name || 'nicht verfügbar';
+  const email = user?.email || 'nicht verfügbar';
+
   return (
-    <View style={[styles.container, { paddingTop: insets.top + 24 }]}>
-      <Text style={styles.title}>Profil</Text>
+    <ScrollView
+      style={styles.scroll}
+      contentContainerStyle={[styles.container, { paddingTop: insets.top + 24 }]}
+    >
+      <Text style={styles.title} accessibilityRole="header">
+        Profil
+      </Text>
 
       <View style={styles.card}>
-        <Text style={styles.label}>Name</Text>
-        <Text style={styles.value}>{user?.name}</Text>
+        <View accessible accessibilityLabel={`Name: ${name}`}>
+          <Text style={styles.label}>Name</Text>
+          <Text style={styles.value}>{name}</Text>
+        </View>
 
-        <Text style={styles.label}>E-Mail</Text>
-        <Text style={styles.value}>{user?.email}</Text>
+        <View accessible accessibilityLabel={`E-Mail: ${email}`}>
+          <Text style={styles.label}>E-Mail</Text>
+          <Text style={styles.value}>{email}</Text>
+        </View>
       </View>
-
       <View style={styles.spacer} />
 
-      <Pressable style={styles.button} onPress={signOut} accessibilityRole="button">
+      <Pressable
+        style={styles.button}
+        onPress={signOut}
+        accessibilityRole="button"
+        accessibilityLabel="Abmelden"
+        accessibilityHint="Du wirst abgemeldet und zur Anmeldung zurückgeleitet"
+      >
         <Text style={styles.buttonText}>Abmelden</Text>
       </Pressable>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  scroll: {
     flex: 1,
+    backgroundColor: '#FFFFFF',
+  },
+  container: {
+    flexGrow: 1,
     paddingHorizontal: 24,
     paddingBottom: 24,
     backgroundColor: '#FFFFFF',
@@ -62,7 +83,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
   },
   button: {
-    height: 52,
+    minHeight: 52,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
