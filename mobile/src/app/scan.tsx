@@ -5,6 +5,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   Alert,
   AppState,
@@ -61,6 +62,12 @@ export default function ScanScreen() {
 
     if (!result.canceled) {
       setImage(result.assets[0].uri);
+      AccessibilityInfo.announceForAccessibilityWithOptions(
+        'Foto ausgewählt. Prüfe die Vorschau.',
+        {
+          queue: true,
+        },
+      );
     }
   };
 
@@ -74,6 +81,12 @@ export default function ScanScreen() {
       const photo = await cameraRef.current?.takePictureAsync({ quality: 0.7 });
       if (photo) {
         setImage(photo.uri);
+        AccessibilityInfo.announceForAccessibilityWithOptions(
+          'Foto aufgenommen. Prüfe die Vorschau.',
+          {
+            queue: true,
+          },
+        );
       }
     } catch (error) {
       console.warn('takePictureAsync failed', error);
@@ -91,8 +104,17 @@ export default function ScanScreen() {
 
     if (!result.canceled) {
       const file = result.assets[0];
+      const isPdf = file.mimeType === 'application/pdf';
       setImage(file.uri);
-      setPdfName(file.mimeType === 'application/pdf' ? file.name : null);
+      setPdfName(isPdf ? file.name : null);
+      AccessibilityInfo.announceForAccessibilityWithOptions(
+        isPdf
+          ? `PDF ${file.name} ausgewählt. Prüfe die Vorschau.`
+          : 'Foto ausgewählt. Prüfe die Vorschau.',
+        {
+          queue: true,
+        },
+      );
     }
   };
 
@@ -132,16 +154,33 @@ export default function ScanScreen() {
             </View>
           </View>
         ) : (
-          <Image source={{ uri: image }} style={styles.preview} resizeMode="contain" />
+          <Image
+            source={{ uri: image }}
+            style={styles.preview}
+            resizeMode="contain"
+            accessible
+            accessibilityRole="image"
+            accessibilityLabel="Vorschau des Belegs"
+          />
         )}
 
-        <View style={[styles.bottomBar, { paddingBottom: insets.bottom + 16 }]}>
-          <Pressable style={styles.actionButton} onPress={retake} accessibilityRole="button">
+        <View style={[styles.bottomBar, styles.previewBar, { paddingBottom: insets.bottom + 16 }]}>
+          <Pressable
+            style={styles.actionButton}
+            onPress={retake}
+            accessibilityRole="button"
+            accessibilityHint={
+              pdfName
+                ? 'Verwirft die Datei und öffnet die Kamera'
+                : 'Verwirft das Foto und öffnet die Kamera'
+            }
+          >
             <Text style={styles.actionText}>Nochmal</Text>
           </Pressable>
           <Pressable
             style={[styles.actionButton, styles.primaryButton]}
             accessibilityRole="button"
+            accessibilityHint="Fügt den Anhang zum Beleg hinzu"
             onPress={() => {
               addAttachment({ uri: image, pdfName });
               router.back();
@@ -174,6 +213,11 @@ export default function ScanScreen() {
             style={styles.actionButton}
             onPress={handlePermission}
             accessibilityRole="button"
+            accessibilityHint={
+              permission.canAskAgain
+                ? 'Fragt nach dem Zugriff auf die Kamera'
+                : 'Öffnet die Einstellungen von Quitt'
+            }
           >
             <Text style={styles.actionText}>
               {permission.canAskAgain ? 'Zugriff erlauben' : 'Einstellungen öffnen'}
@@ -188,6 +232,7 @@ export default function ScanScreen() {
           onPress={() => router.back()}
           accessibilityRole="button"
           accessibilityLabel="Schließen"
+          accessibilityHint="Schließt die Kamera ohne Foto"
         >
           <Ionicons name="close" size={30} color="#FFFFFF" />
         </Pressable>
@@ -199,6 +244,7 @@ export default function ScanScreen() {
           accessibilityRole="button"
           accessibilityLabel="Blitz"
           accessibilityValue={{ text: FLASH_LABEL[flash] }}
+          accessibilityHint="Wechselt zwischen aus, automatisch und an"
         >
           <Ionicons name={FLASH_ICON[flash]} size={26} color="#FFFFFF" />
         </Pressable>
@@ -210,6 +256,7 @@ export default function ScanScreen() {
           onPress={pickImage}
           accessibilityRole="button"
           accessibilityLabel="Foto aus Galerie"
+          accessibilityHint="Wählt ein Foto aus deiner Galerie"
         >
           <Ionicons name="images-outline" size={28} color="#FFFFFF" />
         </Pressable>
@@ -220,6 +267,8 @@ export default function ScanScreen() {
           disabled={!cameraReady || isTaking}
           accessibilityRole="button"
           accessibilityLabel="Foto aufnehmen"
+          accessibilityHint="Fotografiert den Beleg"
+          accessibilityState={{ busy: isTaking }}
         >
           {isTaking && <ActivityIndicator color="#FFFFFF" />}
         </Pressable>
@@ -229,6 +278,7 @@ export default function ScanScreen() {
           onPress={pickDocument}
           accessibilityRole="button"
           accessibilityLabel="Dateien auswählen"
+          accessibilityHint="Wählt ein Foto oder eine PDF aus deinen Dateien"
         >
           <Ionicons name="document-outline" size={28} color="#FFFFFF" />
         </Pressable>
@@ -330,5 +380,11 @@ const styles = StyleSheet.create({
   },
   primaryText: {
     color: '#000000',
+  },
+  previewBar: {
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
   },
 });
