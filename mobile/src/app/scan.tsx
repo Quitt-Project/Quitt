@@ -24,6 +24,18 @@ import { useAttachments } from '@/context/attachments';
 const FLASH_ICON = { off: 'flash-off', auto: 'flash-outline', on: 'flash' } as const;
 const NEXT_FLASH = { off: 'auto', auto: 'on', on: 'off' } as const;
 const FLASH_LABEL = { off: 'aus', auto: 'automatisch', on: 'an' } as const;
+const MAX_FILE_SIZE = 5 * 1000 * 1000;
+const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+
+function fileProblem(mimeType?: string | null, size?: number | null): string | null {
+  if (mimeType && !ALLOWED_TYPES.includes(mimeType)) {
+    return 'Es gehen nur JPG, PNG, WebP oder PDF.';
+  }
+  if (size && size > MAX_FILE_SIZE) {
+    return 'Die Datei ist größer als 5 MB.';
+  }
+  return null;
+}
 
 export default function ScanScreen() {
   const router = useRouter();
@@ -61,7 +73,13 @@ export default function ScanScreen() {
     });
 
     if (!result.canceled) {
-      setImage(result.assets[0].uri);
+      const asset = result.assets[0];
+      const problem = fileProblem(asset.mimeType, asset.fileSize);
+      if (problem) {
+        Alert.alert('Datei nicht möglich', problem);
+        return;
+      }
+      setImage(asset.uri);
       AccessibilityInfo.announceForAccessibilityWithOptions(
         'Foto ausgewählt. Prüfe die Vorschau.',
         {
@@ -98,12 +116,17 @@ export default function ScanScreen() {
 
   const pickDocument = async () => {
     const result = await DocumentPicker.getDocumentAsync({
-      type: ['application/pdf', 'image/*'],
+      type: ALLOWED_TYPES,
       copyToCacheDirectory: true,
     });
 
     if (!result.canceled) {
       const file = result.assets[0];
+      const problem = fileProblem(file.mimeType, file.size);
+      if (problem) {
+        Alert.alert('Datei nicht möglich', problem);
+        return;
+      }
       const isPdf = file.mimeType === 'application/pdf';
       setImage(file.uri);
       setPdfName(isPdf ? file.name : null);
