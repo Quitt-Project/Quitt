@@ -18,7 +18,7 @@ import { useAuth } from '@/context/AuthContext';
 import { announce } from '@/utils/accessibility';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const SESSION_EXPIRED_MESSAGE = 'Deine Sitzung ist nicht mehr gültig.Bitte melde dich erneut an.';
+const SESSION_EXPIRED_MESSAGE = 'Deine Sitzung ist nicht mehr gültig. Bitte melde dich erneut an.';
 
 // Backend messages are in English, the UI is in German
 function getErrorMessage(error: unknown): string {
