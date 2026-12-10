@@ -535,50 +535,6 @@ def test_list_entries_filter_by_month(client: TestClient):
     assert entries[0]["entry_date"] == "2026-06-15"
 
 
-def test_list_entries_filter_by_year_and_month(client: TestClient):
-    token = create_user_and_login(
-        client,
-        "Illia",
-        "illia@example.com",
-    )
-
-    dates = [
-        ("2026-06-15", 1999),
-        ("2026-07-15", 2999),
-        ("2025-06-15", 3999),
-    ]
-
-    for entry_date, amount in dates:
-        response = client.post(
-            "/entries",
-            json={
-                "kind": "receipt",
-                "amount": amount,
-                "entry_date": entry_date,
-                "category": "work_equipment",
-            },
-            headers={
-                "Authorization": f"Bearer {token}",
-            },
-        )
-
-        assert response.status_code == 201
-
-    response = client.get(
-        "/entries?year=2026&month=6",
-        headers={
-            "Authorization": f"Bearer {token}",
-        },
-    )
-
-    assert response.status_code == 200
-
-    entries = response.json()
-
-    assert len(entries) == 1
-    assert entries[0]["amount"] == 1999
-
-
 @pytest.mark.parametrize("month", [0, 13])
 def test_list_entries_rejects_invalid_month(
     client: TestClient,
@@ -847,3 +803,66 @@ def test_list_entries_combined_filters_and_user_isolation(
     assert len(filtered_entries) == 1
     assert filtered_entries[0]["amount"] == 1999
     assert filtered_entries[0]["note"] == "Laptop gekauft"
+
+
+@pytest.mark.parametrize("year", [0, -5, 2200])
+def test_list_entries_rejects_invalid_year(
+    client: TestClient,
+    year: int,
+):
+    token = create_user_and_login(
+        client,
+        "Illia",
+        "illia@example.com",
+    )
+
+    response = client.get(
+        "/entries",
+        params={"year": year},
+        headers={
+            "Authorization": f"Bearer {token}",
+        },
+    )
+
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("search_term", ["", "   "])
+def test_list_entries_ignores_empty_search(
+    client: TestClient,
+    search_term: str,
+):
+    token = create_user_and_login(
+        client,
+        "Illia",
+        "illia@example.com",
+    )
+
+    for note in ["Laptop gekauft", None]:
+        response = client.post(
+            "/entries",
+            json={
+                "kind": "receipt",
+                "amount": 1999,
+                "note": note,
+            },
+            headers={
+                "Authorization": f"Bearer {token}",
+            },
+        )
+
+        assert response.status_code == 201
+
+    response = client.get(
+        "/entries",
+        params={"q": search_term},
+        headers={
+            "Authorization": f"Bearer {token}",
+        },
+    )
+
+    assert response.status_code == 200
+
+    entries = response.json()
+
+    assert len(entries) == 2

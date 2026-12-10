@@ -66,7 +66,7 @@ def create_entry(
 def list_entries(
     session: SessionDependency,
     current_user: CurrentUserDependency,
-    year: int | None = None,
+    year: Annotated[int | None, Query(ge=1900, le=2100)] = None,
     month: Annotated[int | None, Query(ge=1, le=12)] = None,
     category: EntryCategory | None = None,
     q: str | None = None,
@@ -83,6 +83,9 @@ def list_entries(
         query = query.where(Entry.category == category)
 
     if q is not None:
+        q = q.strip()
+
+    if q:
         escaped_q = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
         query = query.where(Entry.note.ilike(f"%{escaped_q}%", escape="\\"))
