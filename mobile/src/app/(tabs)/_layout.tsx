@@ -17,7 +17,7 @@ export default function TabLayout() {
         name="index"
         options={{
           title: 'Start',
-          tabBarAccessibilityLabel: 'Start',
+          tabBarAccessibilityLabel: 'Start, Tab, 1 von 5',
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="home-outline" size={size} color={color as string} />
           ),
@@ -27,7 +27,7 @@ export default function TabLayout() {
         name="receipts"
         options={{
           title: 'Belege',
-          tabBarAccessibilityLabel: 'Belege',
+          tabBarAccessibilityLabel: 'Belege, Tab, 2 von 5',
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="document-text-outline" size={size} color={color as string} />
           ),
@@ -37,12 +37,11 @@ export default function TabLayout() {
         name="scan-button"
         options={{
           tabBarLabel: '',
-          tabBarAccessibilityLabel: 'Beleg erfassen',
+          tabBarAccessibilityLabel: 'Beleg erfassen, Tab, 3 von 5',
           tabBarButton: (props) => (
             <PlatformPressable
               {...props}
               accessibilityRole="button"
-              accessibilityLabel="Beleg erfassen"
               accessibilityHint="Öffnet Beleg erfassen mit Foto und Formular"
             />
           ),
@@ -57,7 +56,7 @@ export default function TabLayout() {
         name="deadlines"
         options={{
           title: 'Fristen',
-          tabBarAccessibilityLabel: 'Fristen',
+          tabBarAccessibilityLabel: 'Fristen, Tab, 4 von 5',
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="calendar-outline" size={size} color={color as string} />
           ),
@@ -67,7 +66,7 @@ export default function TabLayout() {
         name="profile"
         options={{
           title: 'Profil',
-          tabBarAccessibilityLabel: 'Profil',
+          tabBarAccessibilityLabel: 'Profil, Tab, 5 von 5',
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="person-outline" size={size} color={color as string} />
           ),
