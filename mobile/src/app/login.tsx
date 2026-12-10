@@ -1,5 +1,5 @@
 import { Link } from 'expo-router';
-import { useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -18,6 +18,7 @@ import { useAuth } from '@/context/AuthContext';
 import { announce } from '@/utils/accessibility';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const SESSION_EXPIRED_MESSAGE = 'Deine Sitzung ist nicht mehr gültig. Bitte melde dich erneut an.';
 
 // Backend messages are in English, the UI is in German
 function getErrorMessage(error: unknown): string {
@@ -33,7 +34,7 @@ function getErrorMessage(error: unknown): string {
 }
 
 export default function LoginScreen() {
-  const { signIn } = useAuth();
+  const { signIn, sessionExpired } = useAuth();
   const insets = useSafeAreaInsets();
   const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
 
@@ -44,6 +45,12 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (sessionExpired) {
+      announce(SESSION_EXPIRED_MESSAGE);
+    }
+  }, [sessionExpired]);
 
   const handleLogin = async () => {
     const trimmedEmail = email.trim();
@@ -91,6 +98,11 @@ export default function LoginScreen() {
         <Text style={styles.title} accessibilityRole="header">
           Anmelden
         </Text>
+        {sessionExpired && (
+          <Text style={styles.notice} accessibilityRole="alert">
+            {SESSION_EXPIRED_MESSAGE}
+          </Text>
+        )}
 
         <View style={styles.form}>
           <View style={styles.field}>
@@ -229,6 +241,11 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     color: '#B91C1C',
+  },
+  notice: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: '#18181B',
   },
   spacer: {
     flexGrow: 1,
