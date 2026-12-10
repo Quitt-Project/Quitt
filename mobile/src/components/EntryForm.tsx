@@ -12,7 +12,7 @@ import {
   View,
 } from 'react-native';
 
-const MAX_FONT_SCALE = 2;
+export const MAX_FONT_SCALE = 2;
 
 export type EntryFormData = {
   amount: number; // in Cent
@@ -23,6 +23,7 @@ export type EntryFormData = {
 
 type Props = {
   onSubmit: (data: EntryFormData) => void;
+  saving?: boolean;
 };
 
 export const CATEGORIES = [
@@ -55,7 +56,7 @@ export function toISODate(date: Date): string {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
-export default function EntryForm({ onSubmit }: Props) {
+export default function EntryForm({ onSubmit, saving = false }: Props) {
   const [amountText, setAmountText] = useState('');
   const [amountError, setAmountError] = useState<string | null>(null);
   const [date, setDate] = useState(new Date());
@@ -207,8 +208,14 @@ export default function EntryForm({ onSubmit }: Props) {
         accessibilityLabel="Beschreibung, optional"
       />
 
-      <Pressable style={styles.button} onPress={handleSubmit} accessibilityRole="button">
-        <Text style={styles.buttonText}>Beleg speichern</Text>
+      <Pressable
+        style={[styles.button, saving && styles.buttonDisabled]}
+        onPress={handleSubmit}
+        disabled={saving}
+        accessibilityRole="button"
+        accessibilityState={{ busy: saving, disabled: saving }}
+      >
+        <Text style={styles.buttonText}>{saving ? 'Wird gespeichert...' : 'Beleg speichern'}</Text>
       </Pressable>
     </View>
   );
@@ -258,4 +265,5 @@ const styles = StyleSheet.create({
   },
   noteInput: { minHeight: 80, textAlignVertical: 'top' },
   buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
+  buttonDisabled: { opacity: 0.6 },
 });

@@ -3,6 +3,10 @@ import { useRouter } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { useState } from 'react';
 import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { createEntry, uploadPhoto } from '@/api/entries';
+import { ApiError } from '@/api/client';
+import type { EntryFormData } from '@/components/EntryForm';
+import { useAuth } from '@/context/AuthContext';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import EntryForm from '@/components/EntryForm';
@@ -14,6 +18,55 @@ export default function CaptureScreen() {
   const insets = useSafeAreaInsets();
   const { attachments, removeAttachment } = useAttachments();
   const [preview, setPreview] = useState<Attachment | null>(null);
+  const { token } = useAuth();
+  const [saving, setSaving] = useState(false);
+  const [fromKey, setFromKey] = useState(0);
+  const [pendingEntryId, setPendingEntryId] = useState<number | null>(null);
+
+  const handleSave = async (data: EntryFormData) => {
+    if (!token) {
+      Alert.alert('Fehler', 'Bitte melde dich erneut an.');
+      return;
+    }
+    const toUpload = attachments;
+    setSaving(true);
+    try {
+      const entryId = pendingEntryId ?? (await createEntry(token, data)).id;
+      let failed = 0;
+      for (const attachment of toUpload) {
+        try {
+          await uploadPhoto(token, entryId, attachment);
+          removeAttachment(attachment.uri);
+        } catch (error) {
+          console.warn('uploadPhoto failed', error);
+          failed += 1;
+        }
+      }
+
+      if (failed > 0) {
+        setPendingEntryId(entryId);
+        Alert.alert(
+          'Beleg gespeichert',
+          `${failed} von ${toUpload.length} Anhängen konnten nicht hochgeladen werden. Sie sind noch hier. Tippe nochmal auf „Beleg speichern“, um sie erneut hochzuladen.`,
+        );
+        return;
+      }
+
+      setPendingEntryId(null);
+      setFromKey((key) => key + 1);
+      Alert.alert('Gespeichert', 'Dein Beleg wurde gespeichert.');
+    } catch (error) {
+      let message = 'Der Beleg konnte nicht gespeichert werden. Bitte versuche es nochmal.';
+      if (error instanceof ApiError && error.status === 0) {
+        message = 'Der Server ist nicht erreichbar. Prüf deine Verbindung.';
+      } else if (error instanceof ApiError && error.status === 401) {
+        message = 'Deine Anmeldung ist abgelaufen. Bitte melde dich erneut an.';
+      }
+      Alert.alert('Fehler', message);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const openCamera = () => router.push('/scan');
 
@@ -40,8 +93,9 @@ export default function CaptureScreen() {
 
         {attachments.length === 0 ? (
           <Pressable
-            style={styles.photoBox}
+            style={[styles.photoBox, saving && styles.disabled]}
             onPress={openCamera}
+            disabled={saving}
             accessibilityRole="button"
             accessibilityLabel="Foto aufnehmen"
           >
@@ -72,9 +126,10 @@ export default function CaptureScreen() {
                   )}
                 </Pressable>
                 <Pressable
-                  style={styles.removeButton}
+                  style={[styles.removeButton, saving && styles.disabled]}
                   hitSlop={4}
                   onPress={() => removeAttachment(attachment.uri)}
+                  disabled={saving}
                   accessibilityRole="button"
                   accessibilityLabel={`Anhang ${index + 1} entfernen`}
                 >
@@ -85,8 +140,9 @@ export default function CaptureScreen() {
 
             {attachments.length < MAX_ATTACHMENTS && (
               <Pressable
-                style={[styles.thumb, styles.addTile]}
+                style={[styles.thumb, styles.addTile, saving && styles.disabled]}
                 onPress={openCamera}
+                disabled={saving}
                 accessibilityRole="button"
                 accessibilityLabel="Weiteres Foto hinzufügen"
               >
@@ -103,7 +159,7 @@ export default function CaptureScreen() {
             : 'Fotos oder Dateien werden als Nachweis gespeichert.'}
         </Text>
 
-        <EntryForm onSubmit={(data) => console.log({ ...data, attachments })} />
+        <EntryForm key={fromKey} onSubmit={handleSave} saving={saving} />
       </ScrollView>
 
       <Modal
@@ -165,6 +221,7 @@ export default function CaptureScreen() {
 }
 
 const styles = StyleSheet.create({
+  disabled: { opacity: 0.4 },
   container: { flex: 1, backgroundColor: '#FFFFFF' },
   content: { padding: 16, gap: 8 },
   title: { fontSize: 24, fontWeight: '700', marginBottom: 8 },
