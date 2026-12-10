@@ -2,10 +2,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { PlatformPressable } from 'expo-router/react-navigation';
+import GermanLabelTabBar from '@/components/GermanLabelTabBar';
 
 export default function TabLayout() {
   return (
     <Tabs
+      tabBar={(props) => <GermanLabelTabBar {...props} />}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: '#18181B',
@@ -17,7 +19,6 @@ export default function TabLayout() {
         name="index"
         options={{
           title: 'Start',
-          tabBarAccessibilityLabel: 'Start',
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="home-outline" size={size} color={color as string} />
           ),
@@ -27,7 +28,6 @@ export default function TabLayout() {
         name="receipts"
         options={{
           title: 'Belege',
-          tabBarAccessibilityLabel: 'Belege',
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="document-text-outline" size={size} color={color as string} />
           ),
@@ -36,13 +36,13 @@ export default function TabLayout() {
       <Tabs.Screen
         name="scan-button"
         options={{
+          // The title is only used for the VoiceOver label; the tab shows no text.
+          title: 'Beleg erfassen',
           tabBarLabel: '',
-          tabBarAccessibilityLabel: 'Beleg erfassen',
           tabBarButton: (props) => (
             <PlatformPressable
               {...props}
               accessibilityRole="button"
-              accessibilityLabel="Beleg erfassen"
               accessibilityHint="Öffnet Beleg erfassen mit Foto und Formular"
             />
           ),
@@ -57,7 +57,6 @@ export default function TabLayout() {
         name="deadlines"
         options={{
           title: 'Fristen',
-          tabBarAccessibilityLabel: 'Fristen',
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="calendar-outline" size={size} color={color as string} />
           ),
@@ -67,7 +66,6 @@ export default function TabLayout() {
         name="profile"
         options={{
           title: 'Profil',
-          tabBarAccessibilityLabel: 'Profil',
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="person-outline" size={size} color={color as string} />
           ),
