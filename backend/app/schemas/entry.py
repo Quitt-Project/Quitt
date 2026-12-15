@@ -44,6 +44,7 @@ class EntryUpdate(BaseModel):
 
 class EntryResponse(BaseModel):
     id: int
+    photo_count: int
     kind: EntryKind
     amount: int | None
     entry_date: date

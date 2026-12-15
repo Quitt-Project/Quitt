@@ -1,5 +1,8 @@
+from io import BytesIO
+
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
 
 def create_user_and_login(client: TestClient, name: str, email: str) -> str:
@@ -228,6 +231,7 @@ def test_update_own_entry(client: TestClient):
     assert data["amount"] == 2499
     assert data["note"] == "Neue Notiz"
     assert data["category"] == "work_equipment"
+    assert data["photo_count"] == 0
 
 
 def test_update_other_users_entry_returns_404(client: TestClient):
@@ -866,3 +870,208 @@ def test_list_entries_ignores_empty_search(
     entries = response.json()
 
     assert len(entries) == 2
+
+
+def test_entry_without_photos_has_zero_photo_count(
+    client: TestClient,
+):
+    token = create_user_and_login(
+        client,
+        "Illia",
+        "illia@example.com",
+    )
+
+    create_response = client.post(
+        "/entries",
+        json={
+            "kind": "receipt",
+            "amount": 1999,
+            "category": "work_equipment",
+        },
+        headers={
+            "Authorization": f"Bearer {token}",
+        },
+    )
+
+    assert create_response.status_code == 201
+    assert create_response.json()["photo_count"] == 0
+
+    entry_id = create_response.json()["id"]
+
+    get_response = client.get(
+        f"/entries/{entry_id}",
+        headers={
+            "Authorization": f"Bearer {token}",
+        },
+    )
+
+    assert get_response.status_code == 200
+    assert get_response.json()["photo_count"] == 0
+
+    list_response = client.get(
+        "/entries",
+        headers={
+            "Authorization": f"Bearer {token}",
+        },
+    )
+
+    assert list_response.status_code == 200
+    assert len(list_response.json()) == 1
+    assert list_response.json()[0]["photo_count"] == 0
+
+
+def test_entry_with_one_photo_has_photo_count_one(
+    client: TestClient,
+):
+    token = create_user_and_login(
+        client,
+        "Illia",
+        "illia@example.com",
+    )
+
+    create_response = client.post(
+        "/entries",
+        json={
+            "kind": "receipt",
+            "amount": 1999,
+            "category": "work_equipment",
+        },
+        headers={
+            "Authorization": f"Bearer {token}",
+        },
+    )
+
+    assert create_response.status_code == 201
+
+    entry_id = create_response.json()["id"]
+
+    buffer = BytesIO()
+    image = Image.new("RGB", (10, 10), color="white")
+    image.save(buffer, format="JPEG")
+
+    upload_response = client.post(
+        f"/entries/{entry_id}/photos",
+        files={
+            "photo": (
+                "receipt.jpg",
+                buffer.getvalue(),
+                "image/jpeg",
+            )
+        },
+        headers={
+            "Authorization": f"Bearer {token}",
+        },
+    )
+
+    assert upload_response.status_code == 201
+
+    get_response = client.get(
+        f"/entries/{entry_id}",
+        headers={
+            "Authorization": f"Bearer {token}",
+        },
+    )
+
+    assert get_response.status_code == 200
+    assert get_response.json()["photo_count"] == 1
+
+    list_response = client.get(
+        "/entries",
+        headers={
+            "Authorization": f"Bearer {token}",
+        },
+    )
+
+    assert list_response.status_code == 200
+    assert list_response.json()[0]["photo_count"] == 1
+
+
+def test_entry_photo_count_updates_after_deletion(
+    client: TestClient,
+):
+    token = create_user_and_login(
+        client,
+        "Illia",
+        "illia@example.com",
+    )
+
+    create_response = client.post(
+        "/entries",
+        json={
+            "kind": "receipt",
+            "amount": 1999,
+            "category": "work_equipment",
+        },
+        headers={
+            "Authorization": f"Bearer {token}",
+        },
+    )
+
+    assert create_response.status_code == 201
+
+    entry_id = create_response.json()["id"]
+
+    buffer = BytesIO()
+    image = Image.new("RGB", (10, 10), color="white")
+    image.save(buffer, format="JPEG")
+    image_bytes = buffer.getvalue()
+
+    photo_ids = []
+
+    for _ in range(3):
+        upload_response = client.post(
+            f"/entries/{entry_id}/photos",
+            files={
+                "photo": (
+                    "receipt.jpg",
+                    image_bytes,
+                    "image/jpeg",
+                )
+            },
+            headers={
+                "Authorization": f"Bearer {token}",
+            },
+        )
+
+        assert upload_response.status_code == 201
+        photo_ids.append(upload_response.json()["id"])
+
+    get_response = client.get(
+        f"/entries/{entry_id}",
+        headers={
+            "Authorization": f"Bearer {token}",
+        },
+    )
+
+    assert get_response.status_code == 200
+    assert get_response.json()["photo_count"] == 3
+
+    delete_response = client.delete(
+        f"/entries/{entry_id}/photos/{photo_ids[0]}",
+        headers={
+            "Authorization": f"Bearer {token}",
+        },
+    )
+
+    assert delete_response.status_code == 204
+
+    get_response = client.get(
+        f"/entries/{entry_id}",
+        headers={
+            "Authorization": f"Bearer {token}",
+        },
+    )
+
+    assert get_response.status_code == 200
+    assert get_response.json()["photo_count"] == 2
+
+    list_response = client.get(
+        "/entries",
+        headers={
+            "Authorization": f"Bearer {token}",
+        },
+    )
+
+    assert list_response.status_code == 200
+    assert len(list_response.json()) == 1
+    assert list_response.json()[0]["photo_count"] == 2

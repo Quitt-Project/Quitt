@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, status
-from sqlalchemy import extract
+from sqlalchemy import extract, func
 from sqlmodel import Session, select
 
 from app.database import SessionDependency
@@ -37,6 +37,20 @@ def get_own_entry_or_404(
     return entry
 
 
+def build_entry_response(
+    session: Session,
+    entry: Entry,
+) -> EntryResponse:
+    photo_count = session.exec(
+        select(func.count(EntryPhoto.id)).where(EntryPhoto.entry_id == entry.id)
+    ).one()
+
+    return EntryResponse(
+        **entry.model_dump(),
+        photo_count=photo_count,
+    )
+
+
 @router.post(
     "",
     response_model=EntryResponse,
@@ -56,7 +70,7 @@ def create_entry(
     session.commit()
     session.refresh(entry)
 
-    return entry
+    return build_entry_response(session, entry)
 
 
 @router.get(
@@ -92,7 +106,29 @@ def list_entries(
 
     entries = session.exec(query).all()
 
-    return entries
+    entry_ids = [entry.id for entry in entries]
+
+    if not entry_ids:
+        return []
+
+    photo_counts = session.exec(
+        select(
+            EntryPhoto.entry_id,
+            func.count(EntryPhoto.id),
+        )
+        .where(EntryPhoto.entry_id.in_(entry_ids))
+        .group_by(EntryPhoto.entry_id)
+    ).all()
+
+    counts_by_entry = dict(photo_counts)
+
+    return [
+        EntryResponse(
+            **entry.model_dump(),
+            photo_count=counts_by_entry.get(entry.id, 0),
+        )
+        for entry in entries
+    ]
 
 
 @router.get(
@@ -104,11 +140,13 @@ def get_entry(
     session: SessionDependency,
     current_user: CurrentUserDependency,
 ):
-    return get_own_entry_or_404(
+    entry = get_own_entry_or_404(
         session,
         entry_id,
         current_user,
     )
+
+    return build_entry_response(session, entry)
 
 
 @router.patch(
@@ -138,7 +176,7 @@ def update_entry(
     session.commit()
     session.refresh(entry)
 
-    return entry
+    return build_entry_response(session, entry)
 
 
 @router.delete(
