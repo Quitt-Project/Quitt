@@ -1,11 +1,14 @@
-from fastapi import APIRouter, HTTPException, status
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Query, status
+from sqlalchemy import extract, func
 from sqlmodel import Session, select
 
 from app.database import SessionDependency
 from app.dependencies import CurrentUserDependency
 from app.models import Entry, EntryPhoto, User
 from app.photo_storage import delete_photo_file
-from app.schemas.entry import EntryCreate, EntryResponse, EntryUpdate
+from app.schemas.entry import EntryCategory, EntryCreate, EntryResponse, EntryUpdate
 
 router = APIRouter(
     prefix="/entries",
@@ -34,6 +37,20 @@ def get_own_entry_or_404(
     return entry
 
 
+def build_entry_response(
+    session: Session,
+    entry: Entry,
+) -> EntryResponse:
+    photo_count = session.exec(
+        select(func.count(EntryPhoto.id)).where(EntryPhoto.entry_id == entry.id)
+    ).one()
+
+    return EntryResponse(
+        **entry.model_dump(),
+        photo_count=photo_count,
+    )
+
+
 @router.post(
     "",
     response_model=EntryResponse,
@@ -53,7 +70,7 @@ def create_entry(
     session.commit()
     session.refresh(entry)
 
-    return entry
+    return build_entry_response(session, entry)
 
 
 @router.get(
@@ -63,10 +80,60 @@ def create_entry(
 def list_entries(
     session: SessionDependency,
     current_user: CurrentUserDependency,
+    year: Annotated[int | None, Query(ge=1900, le=2100)] = None,
+    month: Annotated[int | None, Query(ge=1, le=12)] = None,
+    category: EntryCategory | None = None,
+    q: str | None = None,
 ):
-    entries = session.exec(select(Entry).where(Entry.user_id == current_user.id)).all()
+    query = select(Entry).where(Entry.user_id == current_user.id)
 
-    return entries
+    if year is not None:
+        query = query.where(extract("year", Entry.entry_date) == year)
+
+    if month is not None:
+        query = query.where(extract("month", Entry.entry_date) == month)
+
+    if category is not None:
+        query = query.where(Entry.category == category)
+
+    if q is not None:
+        q = q.strip()
+
+    if q:
+        escaped_q = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+        query = query.where(Entry.note.ilike(f"%{escaped_q}%", escape="\\"))
+
+    query = query.order_by(
+        Entry.entry_date.desc(),
+        Entry.id.desc(),
+    )
+
+    entries = session.exec(query).all()
+
+    entry_ids = [entry.id for entry in entries]
+
+    if not entry_ids:
+        return []
+
+    photo_counts = session.exec(
+        select(
+            EntryPhoto.entry_id,
+            func.count(EntryPhoto.id),
+        )
+        .where(EntryPhoto.entry_id.in_(entry_ids))
+        .group_by(EntryPhoto.entry_id)
+    ).all()
+
+    counts_by_entry = dict(photo_counts)
+
+    return [
+        EntryResponse(
+            **entry.model_dump(),
+            photo_count=counts_by_entry.get(entry.id, 0),
+        )
+        for entry in entries
+    ]
 
 
 @router.get(
@@ -78,11 +145,13 @@ def get_entry(
     session: SessionDependency,
     current_user: CurrentUserDependency,
 ):
-    return get_own_entry_or_404(
+    entry = get_own_entry_or_404(
         session,
         entry_id,
         current_user,
     )
+
+    return build_entry_response(session, entry)
 
 
 @router.patch(
@@ -105,6 +174,19 @@ def update_entry(
         exclude_unset=True
     )  # exclude_unset=True gibt nur die vom Client tatsächlich mitgeschickten Felder aus
 
+    new_kind = update_data.get("kind")
+
+    if new_kind is not None and new_kind != "receipt":
+        has_photos = session.exec(
+            select(EntryPhoto.id).where(EntryPhoto.entry_id == entry.id)
+        ).first()
+
+        if has_photos is not None:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Remove attachments before changing the entry type",
+            )
+
     for field, value in update_data.items():
         setattr(entry, field, value)
 
@@ -112,7 +194,7 @@ def update_entry(
     session.commit()
     session.refresh(entry)
 
-    return entry
+    return build_entry_response(session, entry)
 
 
 @router.delete(
