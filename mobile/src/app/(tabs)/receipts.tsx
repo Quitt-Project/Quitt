@@ -284,7 +284,7 @@ export default function Belege() {
         )}
       </View>
 
-            <Modal
+      <Modal
         visible={showYearPicker}
         transparent
         animationType="fade"
@@ -309,10 +309,7 @@ export default function Belege() {
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
           />
-          <View
-            style={styles.yearSheet}
-            onAccessibilityEscape={() => setShowYearPicker(false)}
-          >
+          <View style={styles.yearSheet} onAccessibilityEscape={() => setShowYearPicker(false)}>
             <Text
               ref={yearSheetTitleRef}
               style={styles.yearSheetTitle}
