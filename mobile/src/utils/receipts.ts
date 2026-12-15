@@ -16,6 +16,30 @@ export function formatEuro(cents: number): string {
   return (cents / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
 }
 
+/** What a row shows on the right: the amount for receipts, km and days for trips. */
+export function formatEntryValue(entry: Entry): { text: string; label: string } {
+  if (entry.kind === 'trip') {
+    const text: string[] = [];
+    const label: string[] = [];
+    if (entry.distance_km !== null) {
+      const km = entry.distance_km.toLocaleString('de-DE');
+      text.push(`${km} km`);
+      label.push(`${km} Kilometer`);
+    }
+    if (entry.days !== null) {
+      const days = entry.days === 1 ? '1 Tag' : `${entry.days} Tage`;
+      text.push(days);
+      label.push(days);
+    }
+    if (text.length > 0) return { text: text.join(' · '), label: label.join(', ') };
+  }
+  if (entry.amount !== null) {
+    const amount = formatEuro(entry.amount);
+    return { text: amount, label: amount };
+  }
+  return { text: '–', label: 'kein Betrag' };
+}
+
 export function filterEntries(
   entries: Entry[],
   year: number,

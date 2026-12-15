@@ -24,6 +24,7 @@ import { useAuth } from '@/context/AuthContext';
 import { announce } from '@/utils/accessibility';
 import {
   filterEntries,
+  formatEntryValue,
   formatEuro,
   groupedByMonth,
   parseDate,
@@ -248,13 +249,12 @@ export default function Belege() {
               const date = parseDate(item.entry_date).toLocaleDateString('de-DE');
               const title = item.note ?? category;
               const meta = item.note ? `${category} · ${date}` : date;
-              const amount = item.amount !== null ? formatEuro(item.amount) : '–';
-              const amountLabel = item.amount !== null ? amount : 'kein Betrag';
+              const value = formatEntryValue(item);
               return (
                 <View
                   style={[styles.row, largeText && styles.stacked]}
                   accessible
-                  accessibilityLabel={[item.note, category, date, amountLabel]
+                  accessibilityLabel={[item.note, category, date, value.label]
                     .filter(Boolean)
                     .join(', ')}
                 >
@@ -271,7 +271,7 @@ export default function Belege() {
                     </Text>
                   </View>
                   <Text style={styles.rowAmount} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                    {amount}
+                    {value.text}
                   </Text>
                 </View>
               );

@@ -1,5 +1,5 @@
 import type { Entry } from '@/api/entries';
-import { filterEntries, groupedByMonth } from '@/utils/receipts';
+import { filterEntries, formatEntryValue, groupedByMonth } from '@/utils/receipts';
 
 function entry(overrides: Partial<Entry>): Entry {
   return {
@@ -97,5 +97,34 @@ describe('filterEntries', () => {
   test('combines year, category and search', () => {
     expect(ids(filterEntries(entries, 2025, 'trips', 'berlin'))).toEqual([3]);
     expect(ids(filterEntries(entries, 2026, 'trips', 'berlin'))).toEqual([]);
+  });
+});
+
+describe('formatEntryValue', () => {
+  test('shows the amount for receipts', () => {
+    // toLocaleString uses a non-breaking space before €
+    expect(formatEntryValue(entry({ amount: 1250 }))).toEqual({
+      text: '12,50 €',
+      label: '12,50 €',
+    });
+  });
+
+  test('shows distance and days for trips', () => {
+    expect(
+      formatEntryValue(entry({ kind: 'trip', amount: null, distance_km: 1200, days: 5 })),
+    ).toEqual({ text: '1.200 km · 5 Tage', label: '1.200 Kilometer, 5 Tage' });
+  });
+
+  test('uses singular for one day', () => {
+    expect(
+      formatEntryValue(entry({ kind: 'trip', amount: null, distance_km: null, days: 1 })),
+    ).toEqual({ text: '1 Tag', label: '1 Tag' });
+  });
+
+  test('falls back to a dash when nothing is set', () => {
+    expect(formatEntryValue(entry({ kind: 'trip', amount: null }))).toEqual({
+      text: '–',
+      label: 'kein Betrag',
+    });
   });
 });
