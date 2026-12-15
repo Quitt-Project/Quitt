@@ -1,11 +1,14 @@
-from fastapi import APIRouter, HTTPException, status
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Query, status
+from sqlalchemy import extract
 from sqlmodel import Session, select
 
 from app.database import SessionDependency
 from app.dependencies import CurrentUserDependency
 from app.models import Entry, EntryPhoto, User
 from app.photo_storage import delete_photo_file
-from app.schemas.entry import EntryCreate, EntryResponse, EntryUpdate
+from app.schemas.entry import EntryCategory, EntryCreate, EntryResponse, EntryUpdate
 
 router = APIRouter(
     prefix="/entries",
@@ -63,8 +66,31 @@ def create_entry(
 def list_entries(
     session: SessionDependency,
     current_user: CurrentUserDependency,
+    year: Annotated[int | None, Query(ge=1900, le=2100)] = None,
+    month: Annotated[int | None, Query(ge=1, le=12)] = None,
+    category: EntryCategory | None = None,
+    q: str | None = None,
 ):
-    entries = session.exec(select(Entry).where(Entry.user_id == current_user.id)).all()
+    query = select(Entry).where(Entry.user_id == current_user.id)
+
+    if year is not None:
+        query = query.where(extract("year", Entry.entry_date) == year)
+
+    if month is not None:
+        query = query.where(extract("month", Entry.entry_date) == month)
+
+    if category is not None:
+        query = query.where(Entry.category == category)
+
+    if q is not None:
+        q = q.strip()
+
+    if q:
+        escaped_q = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+        query = query.where(Entry.note.ilike(f"%{escaped_q}%", escape="\\"))
+
+    entries = session.exec(query).all()
 
     return entries
 
