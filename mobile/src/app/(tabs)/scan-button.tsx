@@ -59,8 +59,10 @@ export default function CaptureScreen() {
     }
     const toUpload = attachments;
     setSaving(true);
+    let entrySaved = pendingEntryId !== null;
     try {
       const entryId = pendingEntryId ?? (await createEntry(token, data)).id;
+      entrySaved = true;
       let failed = 0;
       for (const attachment of toUpload) {
         try {
@@ -91,6 +93,15 @@ export default function CaptureScreen() {
         { text: 'OK', onPress: focusTitle },
       ]);
     } catch (error) {
+      // The retry state can't survive signing in again: the tabs unmount and the
+      // attachments are cleared. Say the entry is saved so it isn't created twice.
+      if (entrySaved && error instanceof ApiError && error.status === 401) {
+        Alert.alert(
+          'Beleg gespeichert, Anhänge fehlen',
+          'Deine Anmeldung ist abgelaufen. Bitte melde dich erneut an und füge die Anhänge später noch einmal hinzu.',
+        );
+        return;
+      }
       let message = 'Der Beleg konnte nicht gespeichert werden. Bitte versuche es nochmal.';
       if (error instanceof ApiError && error.status === 0) {
         message = 'Der Server ist nicht erreichbar. Prüf deine Verbindung.';
