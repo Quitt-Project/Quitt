@@ -67,6 +67,9 @@ export default function CaptureScreen() {
           await uploadPhoto(token, entryId, attachment);
           removeAttachment(attachment.uri);
         } catch (error) {
+          // Retrying with an expired login can't succeed. Let the outer catch
+          // ask the user to sign in again instead of offering a retry.
+          if (error instanceof ApiError && error.status === 401) throw error;
           console.warn('uploadPhoto failed', error);
           failed += 1;
         }
