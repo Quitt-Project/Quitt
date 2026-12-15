@@ -1,10 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useNavigation } from 'expo-router';
-import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { type ComponentRef, useCallback, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
-  BackHandler,
+  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -32,7 +32,6 @@ import {
 
 export default function Belege() {
   const { token } = useAuth();
-  const navigation = useNavigation();
   const { fontScale } = useWindowDimensions();
   const largeText = fontScale > 1.3;
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -45,16 +44,6 @@ export default function Belege() {
   const [showYearPicker, setShowYearPicker] = useState(false);
   const yearSheetTitleRef = useRef<ComponentRef<typeof Text>>(null);
   const [collapsed, setCollapsed] = useState<string[]>([]);
-
-  useEffect(() => {
-    navigation.setOptions({ tabBarStyle: showYearPicker ? { display: 'none' } : undefined });
-    if (!showYearPicker) return;
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      setShowYearPicker(false);
-      return true;
-    });
-    return () => subscription.remove();
-  }, [navigation, showYearPicker]);
 
   const load = useCallback(async () => {
     if (!token) {
@@ -110,11 +99,7 @@ export default function Belege() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <View
-        style={styles.content}
-        accessibilityElementsHidden={showYearPicker}
-        importantForAccessibility={showYearPicker ? 'no-hide-descendants' : 'auto'}
-      >
+      <View style={styles.content}>
         <View style={[styles.header, largeText && styles.stacked]}>
           <Text
             style={styles.title}
@@ -299,12 +284,24 @@ export default function Belege() {
         )}
       </View>
 
-      {showYearPicker && (
-        <View
-          style={styles.backdrop}
-          accessibilityViewIsModal
-          onAccessibilityEscape={() => setShowYearPicker(false)}
-        >
+            <Modal
+        visible={showYearPicker}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowYearPicker(false)}
+        onShow={() => {
+          if (yearSheetTitleRef.current) {
+            AccessibilityInfo.sendAccessibilityEvent(yearSheetTitleRef.current, 'focus');
+          }
+        }}
+      >
+        {/*
+          Set accessibilityViewIsModal explicitly on the full-screen dimmed backdrop.
+          Otherwise iOS guesses it is a dimming view and caches that on the native view,
+          and Fabric later reuses that view with the stale flag, hiding content from
+          VoiceOver (https://github.com/react/react-native/issues/58361).
+        */}
+        <View style={styles.backdrop} accessibilityViewIsModal>
           <Pressable
             style={StyleSheet.absoluteFill}
             onPress={() => setShowYearPicker(false)}
@@ -312,14 +309,12 @@ export default function Belege() {
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
           />
-          <View style={styles.yearSheet}>
+          <View
+            style={styles.yearSheet}
+            onAccessibilityEscape={() => setShowYearPicker(false)}
+          >
             <Text
               ref={yearSheetTitleRef}
-              onLayout={() => {
-                if (yearSheetTitleRef.current) {
-                  AccessibilityInfo.sendAccessibilityEvent(yearSheetTitleRef.current, 'focus');
-                }
-              }}
               style={styles.yearSheetTitle}
               accessibilityRole="header"
               maxFontSizeMultiplier={MAX_FONT_SCALE}
@@ -359,7 +354,7 @@ export default function Belege() {
             </Pressable>
           </View>
         </View>
-      )}
+      </Modal>
     </SafeAreaView>
   );
 }
