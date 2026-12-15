@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as DocumentPicker from 'expo-document-picker';
+import { File } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -24,6 +25,18 @@ import { useAttachments } from '@/context/attachments';
 const FLASH_ICON = { off: 'flash-off', auto: 'flash-outline', on: 'flash' } as const;
 const NEXT_FLASH = { off: 'auto', auto: 'on', on: 'off' } as const;
 const FLASH_LABEL = { off: 'aus', auto: 'automatisch', on: 'an' } as const;
+const MAX_FILE_SIZE = 5 * 1000 * 1000;
+const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+
+function fileProblem(mimeType?: string | null, size?: number | null): string | null {
+  if (mimeType && !ALLOWED_TYPES.includes(mimeType)) {
+    return 'Es gehen nur JPG, PNG, WebP oder PDF.';
+  }
+  if (size && size > MAX_FILE_SIZE) {
+    return 'Die Datei ist größer als 5 MB.';
+  }
+  return null;
+}
 
 export default function ScanScreen() {
   const router = useRouter();
@@ -61,7 +74,13 @@ export default function ScanScreen() {
     });
 
     if (!result.canceled) {
-      setImage(result.assets[0].uri);
+      const asset = result.assets[0];
+      const problem = fileProblem(asset.mimeType, asset.fileSize);
+      if (problem) {
+        Alert.alert('Datei nicht möglich', problem);
+        return;
+      }
+      setImage(asset.uri);
       AccessibilityInfo.announceForAccessibilityWithOptions(
         'Foto ausgewählt. Prüfe die Vorschau.',
         {
@@ -80,6 +99,12 @@ export default function ScanScreen() {
     try {
       const photo = await cameraRef.current?.takePictureAsync({ quality: 0.7 });
       if (photo) {
+        // The backend rejects files over 5 MB, so check camera photos like picked files.
+        const problem = fileProblem(null, new File(photo.uri).size);
+        if (problem) {
+          Alert.alert('Datei nicht möglich', problem);
+          return;
+        }
         setImage(photo.uri);
         AccessibilityInfo.announceForAccessibilityWithOptions(
           'Foto aufgenommen. Prüfe die Vorschau.',
@@ -98,12 +123,17 @@ export default function ScanScreen() {
 
   const pickDocument = async () => {
     const result = await DocumentPicker.getDocumentAsync({
-      type: ['application/pdf', 'image/*'],
+      type: ALLOWED_TYPES,
       copyToCacheDirectory: true,
     });
 
     if (!result.canceled) {
       const file = result.assets[0];
+      const problem = fileProblem(file.mimeType, file.size);
+      if (problem) {
+        Alert.alert('Datei nicht möglich', problem);
+        return;
+      }
       const isPdf = file.mimeType === 'application/pdf';
       setImage(file.uri);
       setPdfName(isPdf ? file.name : null);
