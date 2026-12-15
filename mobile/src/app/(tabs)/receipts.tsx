@@ -44,16 +44,24 @@ export default function Belege() {
   const [showYearPicker, setShowYearPicker] = useState(false);
   const yearSheetTitleRef = useRef<ComponentRef<typeof Text>>(null);
   const [collapsed, setCollapsed] = useState<string[]>([]);
+  // Each load gets a number. Only the newest one may update the screen, so a slow
+  // earlier request can't overwrite entries from a later refresh.
+  const requestId = useRef(0);
 
   const load = useCallback(async () => {
+    const id = ++requestId.current;
     if (!token) {
       setLoading(false);
+      setRefreshing(false);
       return;
     }
     try {
       setError(null);
-      setEntries(await listEntries(token));
+      const data = await listEntries(token);
+      if (id !== requestId.current) return;
+      setEntries(data);
     } catch (err) {
+      if (id !== requestId.current) return;
       const message =
         err instanceof ApiError && err.status === 0
           ? 'Der Server ist nicht erreichbar. Prüf deine Verbindung.'
@@ -61,8 +69,10 @@ export default function Belege() {
       setError(message);
       announce(message);
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (id === requestId.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   }, [token]);
 
