@@ -1075,3 +1075,213 @@ def test_entry_photo_count_updates_after_deletion(
     assert list_response.status_code == 200
     assert len(list_response.json()) == 1
     assert list_response.json()[0]["photo_count"] == 2
+
+
+def test_update_entry_rejects_trip_with_attachments(
+    client: TestClient,
+):
+    token = create_user_and_login(
+        client,
+        "Illia",
+        "illia@example.com",
+    )
+
+    create_response = client.post(
+        "/entries",
+        json={
+            "kind": "receipt",
+            "amount": 1999,
+            "category": "work_equipment",
+        },
+        headers={
+            "Authorization": f"Bearer {token}",
+        },
+    )
+    assert create_response.status_code == 201
+
+    entry_id = create_response.json()["id"]
+
+    buffer = BytesIO()
+    image = Image.new("RGB", (10, 10), color="white")
+    image.save(buffer, format="JPEG")
+
+    upload_response = client.post(
+        f"/entries/{entry_id}/photos",
+        files={
+            "photo": (
+                "receipt.jpg",
+                buffer.getvalue(),
+                "image/jpeg",
+            )
+        },
+        headers={
+            "Authorization": f"Bearer {token}",
+        },
+    )
+    assert upload_response.status_code == 201
+
+    response = client.patch(
+        f"/entries/{entry_id}",
+        json={"kind": "trip"},
+        headers={
+            "Authorization": f"Bearer {token}",
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json() == {
+        "detail": "Remove attachments before changing the entry type"
+    }
+
+    get_response = client.get(
+        f"/entries/{entry_id}",
+        headers={
+            "Authorization": f"Bearer {token}",
+        },
+    )
+
+    assert get_response.status_code == 200
+    assert get_response.json()["kind"] == "receipt"
+    assert get_response.json()["photo_count"] == 1
+
+
+def test_list_entries_photo_count_mapping_and_user_isolation(
+    client: TestClient,
+):
+    illia_token = create_user_and_login(
+        client,
+        "Illia",
+        "illia@example.com",
+    )
+
+    andreas_token = create_user_and_login(
+        client,
+        "Andreas",
+        "andreas@example.com",
+    )
+
+    entry_ids = []
+
+    for amount in [1999, 2999]:
+        response = client.post(
+            "/entries",
+            json={
+                "kind": "receipt",
+                "amount": amount,
+            },
+            headers={
+                "Authorization": f"Bearer {illia_token}",
+            },
+        )
+
+        assert response.status_code == 201
+        entry_ids.append(response.json()["id"])
+
+    entry_a_id, entry_b_id = entry_ids
+
+    other_response = client.post(
+        "/entries",
+        json={
+            "kind": "receipt",
+            "amount": 3999,
+        },
+        headers={
+            "Authorization": f"Bearer {andreas_token}",
+        },
+    )
+    assert other_response.status_code == 201
+
+    other_entry_id = other_response.json()["id"]
+
+    buffer = BytesIO()
+    image = Image.new("RGB", (10, 10), color="white")
+    image.save(buffer, format="JPEG")
+    image_bytes = buffer.getvalue()
+
+    for token, entry_id, count in [
+        (illia_token, entry_b_id, 2),
+        (andreas_token, other_entry_id, 1),
+    ]:
+        for _ in range(count):
+            upload_response = client.post(
+                f"/entries/{entry_id}/photos",
+                files={
+                    "photo": (
+                        "receipt.jpg",
+                        image_bytes,
+                        "image/jpeg",
+                    )
+                },
+                headers={
+                    "Authorization": f"Bearer {token}",
+                },
+            )
+
+            assert upload_response.status_code == 201
+
+    response = client.get(
+        "/entries",
+        headers={
+            "Authorization": f"Bearer {illia_token}",
+        },
+    )
+
+    assert response.status_code == 200
+
+    by_id = {entry["id"]: entry for entry in response.json()}
+
+    assert len(by_id) == 2
+    assert by_id[entry_a_id]["photo_count"] == 0
+    assert by_id[entry_b_id]["photo_count"] == 2
+    assert other_entry_id not in by_id
+
+
+def test_list_entries_sorted_newest_first(client: TestClient):
+    token = create_user_and_login(
+        client,
+        "Illia",
+        "illia@example.com",
+    )
+
+    dates = [
+        "2026-06-15",
+        "2026-12-15",
+        "2026-12-15",
+        "2026-03-15",
+    ]
+
+    created_ids = []
+
+    for entry_date in dates:
+        response = client.post(
+            "/entries",
+            json={
+                "kind": "receipt",
+                "amount": 1999,
+                "entry_date": entry_date,
+            },
+            headers={
+                "Authorization": f"Bearer {token}",
+            },
+        )
+
+        assert response.status_code == 201
+        created_ids.append(response.json()["id"])
+
+    response = client.get(
+        "/entries",
+        headers={
+            "Authorization": f"Bearer {token}",
+        },
+    )
+
+    assert response.status_code == 200
+
+    returned_ids = [entry["id"] for entry in response.json()]
+
+    assert returned_ids == [
+        created_ids[2],
+        created_ids[1],
+        created_ids[0],
+        created_ids[3],
+    ]

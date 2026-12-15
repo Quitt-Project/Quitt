@@ -104,6 +104,11 @@ def list_entries(
 
         query = query.where(Entry.note.ilike(f"%{escaped_q}%", escape="\\"))
 
+    query = query.order_by(
+        Entry.entry_date.desc(),
+        Entry.id.desc(),
+    )
+
     entries = session.exec(query).all()
 
     entry_ids = [entry.id for entry in entries]
@@ -168,6 +173,19 @@ def update_entry(
     update_data = entry_data.model_dump(
         exclude_unset=True
     )  # exclude_unset=True gibt nur die vom Client tatsächlich mitgeschickten Felder aus
+
+    new_kind = update_data.get("kind")
+
+    if new_kind is not None and new_kind != "receipt":
+        has_photos = session.exec(
+            select(EntryPhoto.id).where(EntryPhoto.entry_id == entry.id)
+        ).first()
+
+        if has_photos is not None:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="Remove attachments before changing the entry type",
+            )
 
     for field, value in update_data.items():
         setattr(entry, field, value)
