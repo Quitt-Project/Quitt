@@ -24,6 +24,8 @@ export type EntryFormData = {
 type Props = {
   onSubmit: (data: EntryFormData) => void;
   saving?: boolean;
+  /** The entry is already saved; only failed attachments are retried. */
+  locked?: boolean;
 };
 
 export const CATEGORIES = [
@@ -56,7 +58,8 @@ export function toISODate(date: Date): string {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
-export default function EntryForm({ onSubmit, saving = false }: Props) {
+export default function EntryForm({ onSubmit, saving = false, locked = false }: Props) {
+  const readOnly = saving || locked;
   const [amountText, setAmountText] = useState('');
   const [amountError, setAmountError] = useState<string | null>(null);
   const [date, setDate] = useState(new Date());
@@ -114,6 +117,8 @@ export default function EntryForm({ onSubmit, saving = false }: Props) {
               if (amountError) setAmountError(null);
             }}
             keyboardType="decimal-pad"
+            editable={!readOnly}
+            accessibilityState={{ disabled: readOnly }}
             accessibilityLabel="Betrag in Euro"
             accessibilityHint={amountError ?? undefined}
           />
@@ -123,6 +128,7 @@ export default function EntryForm({ onSubmit, saving = false }: Props) {
           <Pressable
             style={styles.input}
             onPress={openDatePicker}
+            disabled={readOnly}
             accessibilityRole="button"
             accessibilityLabel={`Datum, ${formatDate(date)}. Zum Ändern tippen`}
           >
@@ -177,6 +183,7 @@ export default function EntryForm({ onSubmit, saving = false }: Props) {
             <Pressable
               key={item.key}
               onPress={() => setCategory(item.key)}
+              disabled={readOnly}
               style={[
                 styles.chip,
                 isNone && !selected && styles.chipNone,
@@ -206,6 +213,8 @@ export default function EntryForm({ onSubmit, saving = false }: Props) {
         multiline
         scrollEnabled={false}
         accessibilityLabel="Beschreibung, optional"
+        editable={!readOnly}
+        accessibilityState={{ disabled: readOnly }}
       />
 
       <Pressable
@@ -215,7 +224,9 @@ export default function EntryForm({ onSubmit, saving = false }: Props) {
         accessibilityRole="button"
         accessibilityState={{ busy: saving, disabled: saving }}
       >
-        <Text style={styles.buttonText}>{saving ? 'Wird gespeichert...' : 'Beleg speichern'}</Text>
+        <Text style={styles.buttonText}>
+          {saving ? 'Wird gespeichert...' : locked ? 'Anhänge erneut hochladen' : 'Beleg speichern'}
+        </Text>
       </Pressable>
     </View>
   );

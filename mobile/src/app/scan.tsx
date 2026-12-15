@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as DocumentPicker from 'expo-document-picker';
+import { File } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -98,6 +99,12 @@ export default function ScanScreen() {
     try {
       const photo = await cameraRef.current?.takePictureAsync({ quality: 0.7 });
       if (photo) {
+        // The backend rejects files over 5 MB, so check camera photos like picked files.
+        const problem = fileProblem(null, new File(photo.uri).size);
+        if (problem) {
+          Alert.alert('Datei nicht möglich', problem);
+          return;
+        }
         setImage(photo.uri);
         AccessibilityInfo.announceForAccessibilityWithOptions(
           'Foto aufgenommen. Prüfe die Vorschau.',

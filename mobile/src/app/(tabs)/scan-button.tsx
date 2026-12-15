@@ -1,8 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import * as Sharing from 'expo-sharing';
-import { useState } from 'react';
-import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { type ComponentRef, useRef, useState } from 'react';
+import {
+  AccessibilityInfo,
+  Alert,
+  Image,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { createEntry, uploadPhoto } from '@/api/entries';
 import { ApiError } from '@/api/client';
 import type { EntryFormData } from '@/components/EntryForm';
@@ -20,8 +30,27 @@ export default function CaptureScreen() {
   const [preview, setPreview] = useState<Attachment | null>(null);
   const { token } = useAuth();
   const [saving, setSaving] = useState(false);
-  const [fromKey, setFromKey] = useState(0);
+  const [formKey, setFormKey] = useState(0);
   const [pendingEntryId, setPendingEntryId] = useState<number | null>(null);
+  const retrying = pendingEntryId !== null;
+  const titleRef = useRef<ComponentRef<typeof Text>>(null);
+
+  // EntryForm is remounted after saving, so the button VoiceOver was on is gone.
+  // Move focus to the screen title instead of letting it land on a random field.
+  const focusTitle = () => {
+    if (titleRef.current) {
+      AccessibilityInfo.sendAccessibilityEvent(titleRef.current, 'focus');
+    }
+  };
+  const handleRemove = (uri: string) => {
+    removeAttachment(uri);
+    // The entry is already saved. If this was the last failed attachment,
+    // there is nothing left to retry, so the next save must create a new entry.
+    if (pendingEntryId !== null && attachments.length === 1) {
+      setPendingEntryId(null);
+      setFormKey((key) => key + 1);
+    }
+  };
 
   const handleSave = async (data: EntryFormData) => {
     if (!token) {
@@ -30,14 +59,19 @@ export default function CaptureScreen() {
     }
     const toUpload = attachments;
     setSaving(true);
+    let entrySaved = pendingEntryId !== null;
     try {
       const entryId = pendingEntryId ?? (await createEntry(token, data)).id;
+      entrySaved = true;
       let failed = 0;
       for (const attachment of toUpload) {
         try {
           await uploadPhoto(token, entryId, attachment);
           removeAttachment(attachment.uri);
         } catch (error) {
+          // Retrying with an expired login can't succeed. Let the outer catch
+          // ask the user to sign in again instead of offering a retry.
+          if (error instanceof ApiError && error.status === 401) throw error;
           console.warn('uploadPhoto failed', error);
           failed += 1;
         }
@@ -45,17 +79,29 @@ export default function CaptureScreen() {
 
       if (failed > 0) {
         setPendingEntryId(entryId);
+        const failedText = failed === 1 ? '1 Anhang konnte' : `${failed} Anhänge konnten`;
         Alert.alert(
-          'Beleg gespeichert',
-          `${failed} von ${toUpload.length} Anhängen konnten nicht hochgeladen werden. Sie sind noch hier. Tippe nochmal auf „Beleg speichern“, um sie erneut hochzuladen.`,
+          'Beleg gespeichert, Anhänge fehlen',
+          `${failedText} nicht hochgeladen werden. Tippe auf „Anhänge erneut hochladen“, um es nochmal zu versuchen, oder entferne sie, wenn du sie nicht brauchst.`,
         );
         return;
       }
 
       setPendingEntryId(null);
-      setFromKey((key) => key + 1);
-      Alert.alert('Gespeichert', 'Dein Beleg wurde gespeichert.');
+      setFormKey((key) => key + 1);
+      Alert.alert('Gespeichert', 'Dein Beleg wurde gespeichert.', [
+        { text: 'OK', onPress: focusTitle },
+      ]);
     } catch (error) {
+      // The retry state can't survive signing in again: the tabs unmount and the
+      // attachments are cleared. Say the entry is saved so it isn't created twice.
+      if (entrySaved && error instanceof ApiError && error.status === 401) {
+        Alert.alert(
+          'Beleg gespeichert, Anhänge fehlen',
+          'Deine Anmeldung ist abgelaufen. Bitte melde dich erneut an und füge die Anhänge später noch einmal hinzu.',
+        );
+        return;
+      }
       let message = 'Der Beleg konnte nicht gespeichert werden. Bitte versuche es nochmal.';
       if (error instanceof ApiError && error.status === 0) {
         message = 'Der Server ist nicht erreichbar. Prüf deine Verbindung.';
@@ -87,7 +133,7 @@ export default function CaptureScreen() {
         automaticallyAdjustKeyboardInsets
         keyboardDismissMode="interactive"
       >
-        <Text style={styles.title} accessibilityRole="header">
+        <Text ref={titleRef} style={styles.title} accessibilityRole="header">
           Beleg erfassen
         </Text>
 
@@ -128,7 +174,7 @@ export default function CaptureScreen() {
                 <Pressable
                   style={[styles.removeButton, saving && styles.disabled]}
                   hitSlop={4}
-                  onPress={() => removeAttachment(attachment.uri)}
+                  onPress={() => handleRemove(attachment.uri)}
                   disabled={saving}
                   accessibilityRole="button"
                   accessibilityLabel={`Anhang ${index + 1} entfernen`}
@@ -140,9 +186,9 @@ export default function CaptureScreen() {
 
             {attachments.length < MAX_ATTACHMENTS && (
               <Pressable
-                style={[styles.thumb, styles.addTile, saving && styles.disabled]}
+                style={[styles.thumb, styles.addTile, (saving || retrying) && styles.disabled]}
                 onPress={openCamera}
-                disabled={saving}
+                disabled={saving || retrying}
                 accessibilityRole="button"
                 accessibilityLabel="Weiteres Foto hinzufügen"
               >
@@ -159,7 +205,7 @@ export default function CaptureScreen() {
             : 'Fotos oder Dateien werden als Nachweis gespeichert.'}
         </Text>
 
-        <EntryForm key={fromKey} onSubmit={handleSave} saving={saving} />
+        <EntryForm key={formKey} onSubmit={handleSave} saving={saving} locked={retrying} />
       </ScrollView>
 
       <Modal
