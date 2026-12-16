@@ -1,5 +1,5 @@
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { useState } from 'react';
+import { type ComponentRef, useRef, useEffect, useState } from 'react';
 import {
   AccessibilityInfo,
   Modal,
@@ -10,9 +10,13 @@ import {
   TextInput,
   useWindowDimensions,
   View,
+  InputAccessoryView,
+  Keyboard,
 } from 'react-native';
 
 export const MAX_FONT_SCALE = 2;
+const KEYBOARD_ACCESSORY_ID = 'entry-form-keyboard-accessory';
+const NOTE_ACCESSORY_ID = 'entry-form-note-accessory';
 
 export type EntryFormData = {
   amount: number; // in Cent
@@ -38,14 +42,42 @@ export const CATEGORIES = [
 ] as const;
 
 type CategoryKey = (typeof CATEGORIES)[number]['key'];
+type ViewElement = ComponentRef<typeof View>;
 
-// "19,99" -> 1999, "5" -> 500. Gibt null zurück, wenn die Eingabe ungültig ist.
+// Höchstbetrag: 9.999.999,99 €
+export const MAX_AMOUNT_CENTS = 999_999_999;
+
+// "19,99" -> 1999, "5" -> 500, "1.234,56" -> 123456. Gibt null zurück, wenn die Eingabe ungültig ist.
 export function parseEuroToCents(input: string): number | null {
-  const normalized = input.trim().replace(',', '.');
-  if (!/^\d{1,7}(\.\d{1,2})?$/.test(normalized)) {
+  let normalized = input.trim();
+  // Tausenderpunkte entfernen: "1.234,56" -> "1234,56", "1.000" -> "1000"
+  if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(normalized)) {
+    normalized = normalized.replace(/\./g, '');
+  }
+  normalized = normalized.replace(',', '.');
+  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) {
     return null;
   }
   return Math.round(Number(normalized) * 100);
+}
+
+// Gibt eine passende Fehlermeldung zurück, oder null, wenn der Betrag gültig ist.
+export function getAmountError(input: string): string | null {
+  const text = input.trim();
+  if (text === '') {
+    return 'Bitte einen Betrag eingeben, z. B. 19,99';
+  }
+  const cents = parseEuroToCents(text);
+  if (cents === null) {
+    return 'Betrag als Zahl eingeben, z. B. 19,99';
+  }
+  if (cents === 0) {
+    return 'Der Betrag muss größer als 0 sein';
+  }
+  if (cents > MAX_AMOUNT_CENTS) {
+    return 'Betrag zu hoch. Bitte Eingabe prüfen.';
+  }
+  return null;
 }
 
 export function formatDate(date: Date): string {
@@ -58,6 +90,28 @@ export function toISODate(date: Date): string {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
+// InputAccessoryView is deprecated in React Native 0.88, but still works
+// and there is no replacement yet. Replace it when React Native removes it.
+function KeyboardDoneBar({ id, onDone }: { id: string; onDone: () => void }) {
+  if (Platform.OS !== 'ios') return null;
+  return (
+    <InputAccessoryView nativeID={id}>
+      <View style={styles.accessory}>
+        <Pressable
+          style={styles.accessoryButton}
+          onPress={onDone}
+          accessibilityRole="button"
+          accessibilityHint="Schließt die Tastatur"
+        >
+          <Text style={styles.accessoryText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            Fertig
+          </Text>
+        </Pressable>
+      </View>
+    </InputAccessoryView>
+  );
+}
+
 export default function EntryForm({ onSubmit, saving = false, locked = false }: Props) {
   const readOnly = saving || locked;
   const [amountText, setAmountText] = useState('');
@@ -68,6 +122,39 @@ export default function EntryForm({ onSubmit, saving = false, locked = false }: 
   const [note, setNote] = useState('');
   const { fontScale } = useWindowDimensions();
   const stackFields = fontScale > 1.3;
+
+  useEffect(() => {
+    if (saving) AccessibilityInfo.announceForAccessibility('Wird gespeichert');
+  }, [saving]);
+
+  const dateRef = useRef<ViewElement>(null);
+  const saveRef = useRef<ViewElement>(null);
+  const errorRef = useRef<ComponentRef<typeof Text>>(null);
+
+  // Only one delayed focus move at a time; cancelled when the form unmounts.
+  const focusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const focusLater = (fn: () => void, ms: number) => {
+    if (focusTimer.current) clearTimeout(focusTimer.current);
+    focusTimer.current = setTimeout(fn, ms);
+  };
+  useEffect(
+    () => () => {
+      if (focusTimer.current) clearTimeout(focusTimer.current);
+    },
+    [],
+  );
+
+  // After the keyboard closes, VoiceOver focus would jump to the top of the screen.
+  // Move it to the next field instead.
+  const closeKeyboardAndFocus = (getTarget: () => ViewElement | null) => {
+    const focusTarget = () => {
+      const target = getTarget();
+      if (target) AccessibilityInfo.sendAccessibilityEvent(target, 'focus');
+    };
+    focusTarget(); // move focus first, while the keyboard is still open
+    Keyboard.dismiss();
+    focusLater(focusTarget, 500); // and once more after iOS has finished its layout
+  };
 
   const openDatePicker = () => {
     if (Platform.OS === 'android') {
@@ -85,11 +172,16 @@ export default function EntryForm({ onSubmit, saving = false, locked = false }: 
   };
 
   const handleSubmit = () => {
+    const message = getAmountError(amountText);
     const cents = parseEuroToCents(amountText);
-    if (cents === null || cents <= 0) {
-      const message = 'Bitte einen Betrag bis 9.999.999,99 € eingeben, z. B. 19,99';
-      setAmountError(message);
-      if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(message);
+    if (message !== null || cents === null) {
+      const text = message ?? 'Betrag als Zahl eingeben, z. B. 19,99';
+      setAmountError(text);
+      if (Platform.OS === 'ios') {
+        focusLater(() => {
+          if (errorRef.current) AccessibilityInfo.sendAccessibilityEvent(errorRef.current, 'focus');
+        }, 300);
+      }
       return;
     }
     setAmountError(null);
@@ -117,6 +209,7 @@ export default function EntryForm({ onSubmit, saving = false, locked = false }: 
               if (amountError) setAmountError(null);
             }}
             keyboardType="decimal-pad"
+            inputAccessoryViewID={KEYBOARD_ACCESSORY_ID}
             editable={!readOnly}
             accessibilityState={{ disabled: readOnly }}
             accessibilityLabel="Betrag in Euro"
@@ -126,6 +219,7 @@ export default function EntryForm({ onSubmit, saving = false, locked = false }: 
         <View style={styles.col}>
           <Text style={styles.label}>Datum</Text>
           <Pressable
+            ref={dateRef}
             style={styles.input}
             onPress={openDatePicker}
             disabled={readOnly}
@@ -139,7 +233,7 @@ export default function EntryForm({ onSubmit, saving = false, locked = false }: 
         </View>
       </View>
       {amountError && (
-        <Text style={styles.error} accessibilityLiveRegion="polite">
+        <Text ref={errorRef} style={styles.error} accessibilityLiveRegion="polite">
           {amountError}
         </Text>
       )}
@@ -174,8 +268,14 @@ export default function EntryForm({ onSubmit, saving = false, locked = false }: 
         </View>
       </Modal>
 
-      <Text style={styles.label}>Kategorie</Text>
-      <View style={styles.grid} accessibilityRole="radiogroup">
+      <Text style={styles.label} accessible={Platform.OS === 'ios'}>
+        Kategorie
+      </Text>
+      <View
+        style={styles.grid}
+        accessibilityRole={Platform.OS === 'ios' ? undefined : 'radiogroup'}
+        accessibilityLabel="Kategorie"
+      >
         {CATEGORIES.map((item) => {
           const selected = category === item.key;
           const isNone = item.key === 'uncategorized';
@@ -189,8 +289,13 @@ export default function EntryForm({ onSubmit, saving = false, locked = false }: 
                 isNone && !selected && styles.chipNone,
                 selected && styles.chipSelected,
               ]}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: selected }}
+              accessibilityRole={Platform.OS === 'ios' ? 'button' : 'radio'}
+              accessibilityState={Platform.OS === 'ios' ? undefined : { checked: selected }}
+              accessibilityValue={
+                Platform.OS === 'ios'
+                  ? { text: selected ? 'ausgewählt' : 'nicht ausgewählt' }
+                  : undefined
+              }
               accessibilityLabel={item.label}
             >
               <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
@@ -211,6 +316,7 @@ export default function EntryForm({ onSubmit, saving = false, locked = false }: 
         maxFontSizeMultiplier={MAX_FONT_SCALE}
         maxLength={200}
         multiline
+        inputAccessoryViewID={NOTE_ACCESSORY_ID}
         scrollEnabled={false}
         accessibilityLabel="Beschreibung, optional"
         editable={!readOnly}
@@ -218,16 +324,27 @@ export default function EntryForm({ onSubmit, saving = false, locked = false }: 
       />
 
       <Pressable
+        ref={saveRef}
         style={[styles.button, saving && styles.buttonDisabled]}
         onPress={handleSubmit}
         disabled={saving}
         accessibilityRole="button"
-        accessibilityState={{ busy: saving, disabled: saving }}
+        accessibilityState={
+          Platform.OS === 'ios' ? { disabled: saving } : { busy: saving, disabled: saving }
+        }
       >
         <Text style={styles.buttonText}>
           {saving ? 'Wird gespeichert...' : locked ? 'Anhänge erneut hochladen' : 'Beleg speichern'}
         </Text>
       </Pressable>
+      <KeyboardDoneBar
+        onDone={() => closeKeyboardAndFocus(() => dateRef.current)}
+        id={KEYBOARD_ACCESSORY_ID}
+      />
+      <KeyboardDoneBar
+        onDone={() => closeKeyboardAndFocus(() => saveRef.current)}
+        id={NOTE_ACCESSORY_ID}
+      />
     </View>
   );
 }
@@ -277,4 +394,13 @@ const styles = StyleSheet.create({
   noteInput: { minHeight: 80, textAlignVertical: 'top' },
   buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
   buttonDisabled: { opacity: 0.6 },
+  accessory: {
+    backgroundColor: '#F4F4F5',
+    borderTopWidth: 1,
+    borderColor: '#D4D4D8',
+    alignItems: 'flex-end',
+    paddingHorizontal: 8,
+  },
+  accessoryButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
+  accessoryText: { fontSize: 17, fontWeight: '600', color: '#18181B' },
 });
