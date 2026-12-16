@@ -44,6 +44,9 @@ export const CATEGORIES = [
 type CategoryKey = (typeof CATEGORIES)[number]['key'];
 type ViewElement = ComponentRef<typeof View>;
 
+// Höchstbetrag: 9.999.999,99 €
+export const MAX_AMOUNT_CENTS = 999_999_999;
+
 // "19,99" -> 1999, "5" -> 500, "1.234,56" -> 123456. Gibt null zurück, wenn die Eingabe ungültig ist.
 export function parseEuroToCents(input: string): number | null {
   let normalized = input.trim();
@@ -52,7 +55,7 @@ export function parseEuroToCents(input: string): number | null {
     normalized = normalized.replace(/\./g, '');
   }
   normalized = normalized.replace(',', '.');
-  if (!/^\d{1,7}(\.\d{1,2})?$/.test(normalized)) {
+  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) {
     return null;
   }
   return Math.round(Number(normalized) * 100);
@@ -66,14 +69,13 @@ export function getAmountError(input: string): string | null {
   }
   const cents = parseEuroToCents(text);
   if (cents === null) {
-    const tooLarge =
-      /^\d{8,}([,.]\d{1,2})?$/.test(text) || /^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(text);
-    return tooLarge
-      ? 'Betrag zu hoch. Bitte Eingabe prüfen.'
-      : 'Betrag als Zahl eingeben, z. B. 19,99';
+    return 'Betrag als Zahl eingeben, z. B. 19,99';
   }
   if (cents === 0) {
     return 'Der Betrag muss größer als 0 sein';
+  }
+  if (cents > MAX_AMOUNT_CENTS) {
+    return 'Betrag zu hoch. Bitte Eingabe prüfen.';
   }
   return null;
 }
@@ -129,6 +131,19 @@ export default function EntryForm({ onSubmit, saving = false, locked = false }: 
   const saveRef = useRef<ViewElement>(null);
   const errorRef = useRef<ComponentRef<typeof Text>>(null);
 
+  // Only one delayed focus move at a time; cancelled when the form unmounts.
+  const focusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const focusLater = (fn: () => void, ms: number) => {
+    if (focusTimer.current) clearTimeout(focusTimer.current);
+    focusTimer.current = setTimeout(fn, ms);
+  };
+  useEffect(
+    () => () => {
+      if (focusTimer.current) clearTimeout(focusTimer.current);
+    },
+    [],
+  );
+
   // After the keyboard closes, VoiceOver focus would jump to the top of the screen.
   // Move it to the next field instead.
   const closeKeyboardAndFocus = (getTarget: () => ViewElement | null) => {
@@ -138,7 +153,7 @@ export default function EntryForm({ onSubmit, saving = false, locked = false }: 
     };
     focusTarget(); // move focus first, while the keyboard is still open
     Keyboard.dismiss();
-    setTimeout(focusTarget, 500); // and once more after iOS has finished its layout
+    focusLater(focusTarget, 500); // and once more after iOS has finished its layout
   };
 
   const openDatePicker = () => {
@@ -163,7 +178,7 @@ export default function EntryForm({ onSubmit, saving = false, locked = false }: 
       const text = message ?? 'Betrag als Zahl eingeben, z. B. 19,99';
       setAmountError(text);
       if (Platform.OS === 'ios') {
-        setTimeout(() => {
+        focusLater(() => {
           if (errorRef.current) AccessibilityInfo.sendAccessibilityEvent(errorRef.current, 'focus');
         }, 300);
       }
