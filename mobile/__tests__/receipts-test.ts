@@ -1,5 +1,5 @@
 import type { Entry } from '@/api/entries';
-import { filterEntries, formatEntryValue, groupedByMonth } from '@/utils/receipts';
+import { filterEntries, formatEntryValue, groupedByMonth, isPhotoMissing } from '@/utils/receipts';
 
 function entry(overrides: Partial<Entry>): Entry {
   return {
@@ -127,5 +127,19 @@ describe('formatEntryValue', () => {
       text: '–',
       label: 'kein Betrag',
     });
+  });
+});
+
+describe('isPhotoMissing', () => {
+  test('is true for a receipt without photos', () => {
+    expect(isPhotoMissing(entry({ kind: 'receipt', photo_count: 0 }))).toBe(true);
+  });
+
+  test('is false for a receipt with a photo', () => {
+    expect(isPhotoMissing(entry({ kind: 'receipt', photo_count: 1 }))).toBe(false);
+  });
+
+  test('is false for a trip, it has no photo by design', () => {
+    expect(isPhotoMissing(entry({ kind: 'trip', amount: null, photo_count: 0 }))).toBe(false);
   });
 });

@@ -27,6 +27,7 @@ import {
   formatEntryValue,
   formatEuro,
   groupedByMonth,
+  isPhotoMissing,
   parseDate,
   CATEGORY_LABELS,
 } from '@/utils/receipts';
@@ -250,7 +251,7 @@ export default function Belege() {
               const title = item.note ?? category;
               const meta = item.note ? `${category} · ${date}` : date;
               const value = formatEntryValue(item);
-              const missingPhoto = item.photo_count === 0;
+              const missingPhoto = isPhotoMissing(item);
               return (
                 <View
                   style={[styles.row, largeText && styles.stacked]}
