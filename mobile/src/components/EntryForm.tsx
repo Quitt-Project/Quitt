@@ -12,7 +12,7 @@ import {
   View,
 } from 'react-native';
 
-const MAX_FONT_SCALE = 2;
+export const MAX_FONT_SCALE = 2;
 
 export type EntryFormData = {
   amount: number; // in Cent
@@ -23,6 +23,9 @@ export type EntryFormData = {
 
 type Props = {
   onSubmit: (data: EntryFormData) => void;
+  saving?: boolean;
+  /** The entry is already saved; only failed attachments are retried. */
+  locked?: boolean;
 };
 
 export const CATEGORIES = [
@@ -55,7 +58,8 @@ export function toISODate(date: Date): string {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
-export default function EntryForm({ onSubmit }: Props) {
+export default function EntryForm({ onSubmit, saving = false, locked = false }: Props) {
+  const readOnly = saving || locked;
   const [amountText, setAmountText] = useState('');
   const [amountError, setAmountError] = useState<string | null>(null);
   const [date, setDate] = useState(new Date());
@@ -113,6 +117,8 @@ export default function EntryForm({ onSubmit }: Props) {
               if (amountError) setAmountError(null);
             }}
             keyboardType="decimal-pad"
+            editable={!readOnly}
+            accessibilityState={{ disabled: readOnly }}
             accessibilityLabel="Betrag in Euro"
             accessibilityHint={amountError ?? undefined}
           />
@@ -122,6 +128,7 @@ export default function EntryForm({ onSubmit }: Props) {
           <Pressable
             style={styles.input}
             onPress={openDatePicker}
+            disabled={readOnly}
             accessibilityRole="button"
             accessibilityLabel={`Datum, ${formatDate(date)}. Zum Ändern tippen`}
           >
@@ -176,6 +183,7 @@ export default function EntryForm({ onSubmit }: Props) {
             <Pressable
               key={item.key}
               onPress={() => setCategory(item.key)}
+              disabled={readOnly}
               style={[
                 styles.chip,
                 isNone && !selected && styles.chipNone,
@@ -205,10 +213,20 @@ export default function EntryForm({ onSubmit }: Props) {
         multiline
         scrollEnabled={false}
         accessibilityLabel="Beschreibung, optional"
+        editable={!readOnly}
+        accessibilityState={{ disabled: readOnly }}
       />
 
-      <Pressable style={styles.button} onPress={handleSubmit} accessibilityRole="button">
-        <Text style={styles.buttonText}>Beleg speichern</Text>
+      <Pressable
+        style={[styles.button, saving && styles.buttonDisabled]}
+        onPress={handleSubmit}
+        disabled={saving}
+        accessibilityRole="button"
+        accessibilityState={{ busy: saving, disabled: saving }}
+      >
+        <Text style={styles.buttonText}>
+          {saving ? 'Wird gespeichert...' : locked ? 'Anhänge erneut hochladen' : 'Beleg speichern'}
+        </Text>
       </Pressable>
     </View>
   );
@@ -258,4 +276,5 @@ const styles = StyleSheet.create({
   },
   noteInput: { minHeight: 80, textAlignVertical: 'top' },
   buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
+  buttonDisabled: { opacity: 0.6 },
 });
