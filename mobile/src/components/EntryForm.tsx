@@ -39,13 +39,37 @@ export const CATEGORIES = [
 
 type CategoryKey = (typeof CATEGORIES)[number]['key'];
 
-// "19,99" -> 1999, "5" -> 500. Gibt null zurück, wenn die Eingabe ungültig ist.
+// "19,99" -> 1999, "5" -> 500, "1.234,56" -> 123456. Gibt null zurück, wenn die Eingabe ungültig ist.
 export function parseEuroToCents(input: string): number | null {
-  const normalized = input.trim().replace(',', '.');
+  let normalized = input.trim();
+  // Tausenderpunkte entfernen: "1.234,56" -> "1234,56", "1.000" -> "1000"
+  if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(normalized)) {
+    normalized = normalized.replace(/\./g, '');
+  }
+  normalized = normalized.replace(',', '.');
   if (!/^\d{1,7}(\.\d{1,2})?$/.test(normalized)) {
     return null;
   }
   return Math.round(Number(normalized) * 100);
+}
+
+// Gibt eine passende Fehlermeldung zurück, oder null, wenn der Betrag gültig ist.
+export function getAmountError(input: string): string | null {
+  const text = input.trim();
+  if (text === '') {
+    return 'Bitte einen Betrag eingeben, z. B. 19,99';
+  }
+  const cents = parseEuroToCents(text);
+  if (cents === null) {
+    const tooLarge = /^\d{8,}([,.]\d{1,2})?$/.test(text) || /^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(text);
+    return tooLarge
+      ? 'Der Betrag ist zu hoch. Maximal 9.999.999,99 €'
+      : 'Ungültiges Format. Bitte so eingeben: 19,99';
+  }
+  if (cents === 0) {
+    return 'Der Betrag muss größer als 0 sein';
+  }
+  return null;
 }
 
 export function formatDate(date: Date): string {
@@ -85,14 +109,15 @@ export default function EntryForm({ onSubmit, saving = false, locked = false }: 
   };
 
   const handleSubmit = () => {
+    const message = getAmountError(amountText);
     const cents = parseEuroToCents(amountText);
-    if (cents === null || cents <= 0) {
-      const message = 'Bitte einen Betrag bis 9.999.999,99 € eingeben, z. B. 19,99';
-      setAmountError(message);
-      if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(message);
+    if (message !== null || cents === null) {
+      const text = message ?? 'Ungültiges Format. Bitte so eingeben: 19,99';
+      setAmountError(text);
+      if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(text);
       return;
     }
-    setAmountError(null);
+	setAmountError(null);
     onSubmit({
       amount: cents,
       entry_date: toISODate(date),

@@ -1,4 +1,4 @@
-import { parseEuroToCents, toISODate } from '@/components/EntryForm';
+import { getAmountError, parseEuroToCents, toISODate } from '@/components/EntryForm';
 
 describe('parseEuroToCents', () => {
   test.each([
@@ -8,16 +8,42 @@ describe('parseEuroToCents', () => {
     ['3,5', 350],
     [' 12,00 ', 1200],
     ['9999999,99', 999999999],
+    ['1.234,56', 123456],
+    ['1.000', 100000],
+    ['9.999.999,99', 999999999],
   ])('parses %p to %p cents', (input, expected) => {
     expect(parseEuroToCents(input)).toBe(expected);
   });
 
-  test.each(['', 'abc', '1,999', '12345678', '-5', '1,2,3'])('rejects %p', (input) => {
-    expect(parseEuroToCents(input)).toBeNull();
-  });
+  test.each(['', 'abc', '1,999', '12345678', '-5', '1,2,3', '1.2345', '10.000.000', '1.234,567'])(
+    'rejects %p',
+    (input) => {
+      expect(parseEuroToCents(input)).toBeNull();
+    },
+  );
 
   test('returns 0 for "0", the form rejects it separately', () => {
     expect(parseEuroToCents('0')).toBe(0);
+  });
+});
+
+describe('getAmountError', () => {
+  test.each([
+    ['', 'Bitte einen Betrag eingeben, z. B. 19,99'],
+    ['   ', 'Bitte einen Betrag eingeben, z. B. 19,99'],
+    ['0', 'Der Betrag muss größer als 0 sein'],
+    ['0,00', 'Der Betrag muss größer als 0 sein'],
+    ['abc', 'Ungültiges Format. Bitte so eingeben: 19,99'],
+    ['-5', 'Ungültiges Format. Bitte so eingeben: 19,99'],
+    ['1,999', 'Ungültiges Format. Bitte so eingeben: 19,99'],
+    ['12345678', 'Der Betrag ist zu hoch. Maximal 9.999.999,99 €'],
+    ['10.000.000', 'Der Betrag ist zu hoch. Maximal 9.999.999,99 €'],
+  ])('returns the right message for %p', (input, expected) => {
+    expect(getAmountError(input)).toBe(expected);
+  });
+
+  test.each(['19,99', '1.234,56', '5'])('returns null for valid %p', (input) => {
+    expect(getAmountError(input)).toBeNull();
   });
 });
 
