@@ -1,5 +1,5 @@
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { useEffect, useState } from 'react';
+import { type ComponentRef, useRef, useEffect, useState } from 'react';
 import {
   AccessibilityInfo,
   Modal,
@@ -16,6 +16,7 @@ import {
 
 export const MAX_FONT_SCALE = 2;
 const KEYBOARD_ACCESSORY_ID = 'entry-form-keyboard-accessory';
+const NOTE_ACCESSORY_ID = 'entry-form-note-accessory';
 
 export type EntryFormData = {
   amount: number; // in Cent
@@ -41,6 +42,7 @@ export const CATEGORIES = [
 ] as const;
 
 type CategoryKey = (typeof CATEGORIES)[number]['key'];
+type ViewElement = ComponentRef<typeof View>;
 
 // "19,99" -> 1999, "5" -> 500, "1.234,56" -> 123456. Gibt null zurück, wenn die Eingabe ungültig ist.
 export function parseEuroToCents(input: string): number | null {
@@ -86,6 +88,28 @@ export function toISODate(date: Date): string {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
+// InputAccessoryView is deprecated in React Native 0.88, but still works
+// and there is no replacement yet. Replace it when React Native removes it.
+function KeyboardDoneBar({ id, onDone }: { id: string; onDone: () => void }) {
+  if (Platform.OS !== 'ios') return null;
+  return (
+    <InputAccessoryView nativeID={id}>
+      <View style={styles.accessory}>
+        <Pressable
+          style={styles.accessoryButton}
+          onPress={onDone}
+          accessibilityRole="button"
+          accessibilityHint="Schließt die Tastatur"
+        >
+          <Text style={styles.accessoryText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            Fertig
+          </Text>
+        </Pressable>
+      </View>
+    </InputAccessoryView>
+  );
+}
+
 export default function EntryForm({ onSubmit, saving = false, locked = false }: Props) {
   const readOnly = saving || locked;
   const [amountText, setAmountText] = useState('');
@@ -100,6 +124,21 @@ export default function EntryForm({ onSubmit, saving = false, locked = false }: 
   useEffect(() => {
     if (saving) AccessibilityInfo.announceForAccessibility('Wird gespeichert');
   }, [saving]);
+
+  const dateRef = useRef<ViewElement>(null);
+  const saveRef = useRef<ViewElement>(null);
+
+  // After the keyboard closes, VoiceOver focus would jump to the top of the screen.
+  // Move it to the next field instead.
+  const closeKeyboardAndFocus = (getTarget: () => ViewElement | null) => {
+    const focusTarget = () => {
+      const target = getTarget();
+      if (target) AccessibilityInfo.sendAccessibilityEvent(target, 'focus');
+    };
+    focusTarget(); // move focus first, while the keyboard is still open
+    Keyboard.dismiss();
+    setTimeout(focusTarget, 500); // and once more after iOS has finished its layout
+  };
 
   const openDatePicker = () => {
     if (Platform.OS === 'android') {
@@ -160,6 +199,7 @@ export default function EntryForm({ onSubmit, saving = false, locked = false }: 
         <View style={styles.col}>
           <Text style={styles.label}>Datum</Text>
           <Pressable
+            ref={dateRef}
             style={styles.input}
             onPress={openDatePicker}
             disabled={readOnly}
@@ -247,7 +287,7 @@ export default function EntryForm({ onSubmit, saving = false, locked = false }: 
         maxFontSizeMultiplier={MAX_FONT_SCALE}
         maxLength={200}
         multiline
-        inputAccessoryViewID={KEYBOARD_ACCESSORY_ID}
+        inputAccessoryViewID={NOTE_ACCESSORY_ID}
         scrollEnabled={false}
         accessibilityLabel="Beschreibung, optional"
         editable={!readOnly}
@@ -255,6 +295,7 @@ export default function EntryForm({ onSubmit, saving = false, locked = false }: 
       />
 
       <Pressable
+        ref={saveRef}
         style={[styles.button, saving && styles.buttonDisabled]}
         onPress={handleSubmit}
         disabled={saving}
@@ -265,22 +306,14 @@ export default function EntryForm({ onSubmit, saving = false, locked = false }: 
           {saving ? 'Wird gespeichert...' : locked ? 'Anhänge erneut hochladen' : 'Beleg speichern'}
         </Text>
       </Pressable>
-      {Platform.OS === 'ios' && (
-        <InputAccessoryView nativeID={KEYBOARD_ACCESSORY_ID}>
-          <View style={styles.accessory}>
-            <Pressable
-              style={styles.accessoryButton}
-              onPress={() => Keyboard.dismiss()}
-              accessibilityRole="button"
-              accessibilityHint="Schließt die Tastatur"
-            >
-              <Text style={styles.accessoryText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
-                Fertig
-              </Text>
-            </Pressable>
-          </View>
-        </InputAccessoryView>
-      )}
+      <KeyboardDoneBar
+        onDone={() => closeKeyboardAndFocus(() => dateRef.current)}
+        id={KEYBOARD_ACCESSORY_ID}
+      />
+      <KeyboardDoneBar
+        onDone={() => closeKeyboardAndFocus(() => saveRef.current)}
+        id={NOTE_ACCESSORY_ID}
+      />
     </View>
   );
 }
