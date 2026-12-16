@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
-import { type ComponentRef, useCallback, useMemo, useRef, useState } from 'react';
+import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -23,7 +23,6 @@ import { CATEGORIES, MAX_FONT_SCALE } from '@/components/EntryForm';
 import { useAuth } from '@/context/AuthContext';
 import { announce } from '@/utils/accessibility';
 import {
-  filterEntries,
   formatEntryValue,
   formatEuro,
   groupedByMonth,
@@ -32,38 +31,73 @@ import {
   CATEGORY_LABELS,
 } from '@/utils/receipts';
 
+function resultsMessage(count: number, hasFilter: boolean, year: number): string {
+  if (count === 0) {
+    return hasFilter ? 'Keine passenden Belege' : `Noch keine Belege in ${year}`;
+  }
+  return count === 1 ? '1 Beleg gefunden' : `${count} Belege gefunden`;
+}
+
 export default function Belege() {
   const { token } = useAuth();
   const { fontScale } = useWindowDimensions();
   const largeText = fontScale > 1.3;
-  const [entries, setEntries] = useState<Entry[]>([]);
+  const [result, setResult] = useState<{ key: string; entries: Entry[] }>({
+    key: '',
+    entries: [],
+  });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<string>('all');
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [year, setYear] = useState(new Date().getFullYear());
   const [showYearPicker, setShowYearPicker] = useState(false);
   const yearSheetTitleRef = useRef<ComponentRef<typeof Text>>(null);
   const [collapsed, setCollapsed] = useState<string[]>([]);
+
+  const filtersKey = `${year}|${filter}|${debouncedSearch}`;
+  const isCurrent = result.key === filtersKey;
+  const entries = result.entries;
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 400);
+    return () => clearTimeout(timer);
+  }, [search]);
+
   // Each load gets a number. Only the newest one may update the screen, so a slow
   // earlier request can't overwrite entries from a later refresh.
   const requestId = useRef(0);
+  const loadedKey = useRef('');
 
   const load = useCallback(async () => {
     const id = ++requestId.current;
     if (!token) {
+      setResult({ key: filtersKey, entries: [] });
       setLoading(false);
       setRefreshing(false);
       return;
     }
     try {
       setError(null);
-      const data = await listEntries(token);
+      const data = await listEntries(token, {
+        year,
+        category: filter === 'all' ? undefined : filter,
+        q: debouncedSearch,
+      });
       if (id !== requestId.current) return;
-      setEntries(data);
+      const filtersChanged = loadedKey.current !== '' && loadedKey.current !== filtersKey;
+      loadedKey.current = filtersKey;
+      setResult({ key: filtersKey, entries: data });
+      if (filtersChanged) {
+        announce(resultsMessage(data.length, filter !== 'all' || debouncedSearch !== '', year));
+      }
     } catch (err) {
       if (id !== requestId.current) return;
+      setResult((current) =>
+        current.key === filtersKey ? current : { key: filtersKey, entries: [] },
+      );
       const message =
         err instanceof ApiError && err.status === 0
           ? 'Der Server ist nicht erreichbar. Prüf deine Verbindung.'
@@ -76,7 +110,7 @@ export default function Belege() {
         setRefreshing(false);
       }
     }
-  }, [token]);
+  }, [token, year, filter, debouncedSearch, filtersKey]);
 
   useFocusEffect(
     useCallback(() => {
@@ -85,19 +119,18 @@ export default function Belege() {
   );
 
   const years = useMemo(() => {
-    const all = new Set(entries.map((entry) => Number(entry.entry_date.slice(0, 4))));
-    all.add(new Date().getFullYear());
-    return [...all].sort((a, b) => b - a);
-  }, [entries]);
+    const current = new Date().getFullYear();
+    return Array.from({ length: 5 }, (_, i) => current - i);
+  }, []);
 
-  const searching = search.trim() !== '';
+  const searching = debouncedSearch !== '';
 
   const sections = useMemo(
     () =>
-      groupedByMonth(filterEntries(entries, year, filter, search)).map((section) =>
+      groupedByMonth(entries).map((section) =>
         !searching && collapsed.includes(section.key) ? { ...section, data: [] } : section,
       ),
-    [entries, filter, search, year, collapsed, searching],
+    [entries, collapsed, searching],
   );
 
   const toggleSection = (key: string) => {
@@ -195,6 +228,15 @@ export default function Belege() {
           </View>
         )}
 
+        {!loading && !isCurrent && (
+          <ActivityIndicator
+            size="small"
+            color="#18181B"
+            style={styles.inlineLoader}
+            accessibilityLabel="Belege werden geladen"
+          />
+        )}
+
         {loading ? (
           <ActivityIndicator
             style={styles.center}
@@ -203,6 +245,7 @@ export default function Belege() {
           />
         ) : (
           <SectionList
+            accessibilityState={{ busy: !isCurrent }}
             sections={sections}
             keyExtractor={(item) => String(item.id)}
             contentContainerStyle={styles.listContent}
@@ -299,7 +342,7 @@ export default function Belege() {
               );
             }}
             ListEmptyComponent={
-              error && entries.length === 0 ? undefined : (
+              !isCurrent || (error && entries.length === 0) ? undefined : (
                 <View style={styles.empty}>
                   <Text style={styles.emptyTitle} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                     {hasFilter ? 'Keine passenden Belege' : `Noch keine Belege in ${year}`}
@@ -516,4 +559,5 @@ const styles = StyleSheet.create({
     color: '#18181B',
     textDecorationLine: 'underline',
   },
+  inlineLoader: { paddingVertical: 8 },
 });

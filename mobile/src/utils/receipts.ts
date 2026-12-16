@@ -45,22 +45,6 @@ export function isPhotoMissing(entry: Entry): boolean {
   return entry.kind === 'receipt' && entry.photo_count === 0;
 }
 
-export function filterEntries(
-  entries: Entry[],
-  year: number,
-  category: string,
-  search: string,
-): Entry[] {
-  const query = search.trim().toLowerCase();
-  return entries.filter((entry) => {
-    if (Number(entry.entry_date.slice(0, 4)) !== year) return false;
-    if (category !== 'all' && entry.category !== category) return false;
-    if (!query) return true;
-    const label = (CATEGORY_LABELS[entry.category] ?? entry.category).toLowerCase();
-    return (entry.note ?? '').toLowerCase().includes(query) || label.includes(query);
-  });
-}
-
 export function groupedByMonth(entries: Entry[]): Section[] {
   const sorted = [...entries].sort(
     (a, b) => b.entry_date.localeCompare(a.entry_date) || b.id - a.id,
