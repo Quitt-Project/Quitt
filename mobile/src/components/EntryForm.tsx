@@ -69,8 +69,8 @@ export function getAmountError(input: string): string | null {
     const tooLarge =
       /^\d{8,}([,.]\d{1,2})?$/.test(text) || /^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(text);
     return tooLarge
-      ? 'Der Betrag ist zu hoch. Maximal 9.999.999,99 €'
-      : 'Ungültiges Format. Bitte so eingeben: 19,99';
+      ? 'Betrag zu hoch. Bitte Eingabe prüfen.'
+      : 'Betrag als Zahl eingeben, z. B. 19,99';
   }
   if (cents === 0) {
     return 'Der Betrag muss größer als 0 sein';
@@ -127,6 +127,7 @@ export default function EntryForm({ onSubmit, saving = false, locked = false }: 
 
   const dateRef = useRef<ViewElement>(null);
   const saveRef = useRef<ViewElement>(null);
+  const errorRef = useRef<ComponentRef<typeof Text>>(null);
 
   // After the keyboard closes, VoiceOver focus would jump to the top of the screen.
   // Move it to the next field instead.
@@ -159,9 +160,13 @@ export default function EntryForm({ onSubmit, saving = false, locked = false }: 
     const message = getAmountError(amountText);
     const cents = parseEuroToCents(amountText);
     if (message !== null || cents === null) {
-      const text = message ?? 'Ungültiges Format. Bitte so eingeben: 19,99';
+      const text = message ?? 'Betrag als Zahl eingeben, z. B. 19,99';
       setAmountError(text);
-      if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(text);
+      if (Platform.OS === 'ios') {
+        setTimeout(() => {
+          if (errorRef.current) AccessibilityInfo.sendAccessibilityEvent(errorRef.current, 'focus');
+        }, 300);
+      }
       return;
     }
     setAmountError(null);
@@ -213,7 +218,7 @@ export default function EntryForm({ onSubmit, saving = false, locked = false }: 
         </View>
       </View>
       {amountError && (
-        <Text style={styles.error} accessibilityLiveRegion="polite">
+        <Text ref={errorRef} style={styles.error} accessibilityLiveRegion="polite">
           {amountError}
         </Text>
       )}

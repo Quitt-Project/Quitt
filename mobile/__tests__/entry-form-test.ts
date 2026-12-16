@@ -33,11 +33,11 @@ describe('getAmountError', () => {
     ['   ', 'Bitte einen Betrag eingeben, z. B. 19,99'],
     ['0', 'Der Betrag muss größer als 0 sein'],
     ['0,00', 'Der Betrag muss größer als 0 sein'],
-    ['abc', 'Ungültiges Format. Bitte so eingeben: 19,99'],
-    ['-5', 'Ungültiges Format. Bitte so eingeben: 19,99'],
-    ['1,999', 'Ungültiges Format. Bitte so eingeben: 19,99'],
-    ['12345678', 'Der Betrag ist zu hoch. Maximal 9.999.999,99 €'],
-    ['10.000.000', 'Der Betrag ist zu hoch. Maximal 9.999.999,99 €'],
+    ['abc', 'Betrag als Zahl eingeben, z. B. 19,99'],
+    ['-5', 'Betrag als Zahl eingeben, z. B. 19,99'],
+    ['1,999', 'Betrag als Zahl eingeben, z. B. 19,99'],
+    ['12345678', 'Betrag zu hoch. Bitte Eingabe prüfen.'],
+    ['10.000.000', 'Betrag zu hoch. Bitte Eingabe prüfen.'],
   ])('returns the right message for %p', (input, expected) => {
     expect(getAmountError(input)).toBe(expected);
   });
