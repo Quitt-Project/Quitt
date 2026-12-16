@@ -1,5 +1,5 @@
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AccessibilityInfo,
   Modal,
@@ -92,6 +92,10 @@ export default function EntryForm({ onSubmit, saving = false, locked = false }: 
   const [note, setNote] = useState('');
   const { fontScale } = useWindowDimensions();
   const stackFields = fontScale > 1.3;
+
+  useEffect(() => {
+    if (saving) AccessibilityInfo.announceForAccessibility('Wird gespeichert');
+  }, [saving]);
 
   const openDatePicker = () => {
     if (Platform.OS === 'android') {
