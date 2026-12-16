@@ -271,7 +271,12 @@ export default function EntryForm({ onSubmit, saving = false, locked = false }: 
                 selected && styles.chipSelected,
               ]}
               accessibilityRole="radio"
-              accessibilityState={{ checked: selected }}
+              accessibilityState={Platform.OS === 'ios' ? undefined : { checked: selected }}
+              accessibilityValue={
+                Platform.OS === 'ios'
+                  ? { text: selected ? 'ausgewählt' : 'nicht ausgewählt' }
+                  : undefined
+              }
               accessibilityLabel={item.label}
             >
               <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
