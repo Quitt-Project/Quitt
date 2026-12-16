@@ -10,9 +10,12 @@ import {
   TextInput,
   useWindowDimensions,
   View,
+  InputAccessoryView,
+  Keyboard,
 } from 'react-native';
 
 export const MAX_FONT_SCALE = 2;
+const KEYBOARD_ACCESSORY_ID = 'entry-form-keyboard-accessory';
 
 export type EntryFormData = {
   amount: number; // in Cent
@@ -61,7 +64,8 @@ export function getAmountError(input: string): string | null {
   }
   const cents = parseEuroToCents(text);
   if (cents === null) {
-    const tooLarge = /^\d{8,}([,.]\d{1,2})?$/.test(text) || /^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(text);
+    const tooLarge =
+      /^\d{8,}([,.]\d{1,2})?$/.test(text) || /^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(text);
     return tooLarge
       ? 'Der Betrag ist zu hoch. Maximal 9.999.999,99 €'
       : 'Ungültiges Format. Bitte so eingeben: 19,99';
@@ -121,7 +125,7 @@ export default function EntryForm({ onSubmit, saving = false, locked = false }: 
       if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(text);
       return;
     }
-	setAmountError(null);
+    setAmountError(null);
     onSubmit({
       amount: cents,
       entry_date: toISODate(date),
@@ -146,6 +150,7 @@ export default function EntryForm({ onSubmit, saving = false, locked = false }: 
               if (amountError) setAmountError(null);
             }}
             keyboardType="decimal-pad"
+            inputAccessoryViewID={KEYBOARD_ACCESSORY_ID}
             editable={!readOnly}
             accessibilityState={{ disabled: readOnly }}
             accessibilityLabel="Betrag in Euro"
@@ -240,6 +245,7 @@ export default function EntryForm({ onSubmit, saving = false, locked = false }: 
         maxFontSizeMultiplier={MAX_FONT_SCALE}
         maxLength={200}
         multiline
+        inputAccessoryViewID={KEYBOARD_ACCESSORY_ID}
         scrollEnabled={false}
         accessibilityLabel="Beschreibung, optional"
         editable={!readOnly}
@@ -257,6 +263,22 @@ export default function EntryForm({ onSubmit, saving = false, locked = false }: 
           {saving ? 'Wird gespeichert...' : locked ? 'Anhänge erneut hochladen' : 'Beleg speichern'}
         </Text>
       </Pressable>
+      {Platform.OS === 'ios' && (
+        <InputAccessoryView nativeID={KEYBOARD_ACCESSORY_ID}>
+          <View style={styles.accessory}>
+            <Pressable
+              style={styles.accessoryButton}
+              onPress={() => Keyboard.dismiss()}
+              accessibilityRole="button"
+              accessibilityHint="Schließt die Tastatur"
+            >
+              <Text style={styles.accessoryText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                Fertig
+              </Text>
+            </Pressable>
+          </View>
+        </InputAccessoryView>
+      )}
     </View>
   );
 }
@@ -306,4 +328,13 @@ const styles = StyleSheet.create({
   noteInput: { minHeight: 80, textAlignVertical: 'top' },
   buttonText: { color: '#FFFFFF', fontSize: 16, fontWeight: '600' },
   buttonDisabled: { opacity: 0.6 },
+  accessory: {
+    backgroundColor: '#F4F4F5',
+    borderTopWidth: 1,
+    borderColor: '#D4D4D8',
+    alignItems: 'flex-end',
+    paddingHorizontal: 8,
+  },
+  accessoryButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 12 },
+  accessoryText: { fontSize: 17, fontWeight: '600', color: '#18181B' },
 });
