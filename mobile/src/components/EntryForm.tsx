@@ -253,10 +253,14 @@ export default function EntryForm({ onSubmit, saving = false, locked = false }: 
         </View>
       </Modal>
 
-      <Text style={styles.label} accessible={false}>
+      <Text style={styles.label} accessible={Platform.OS === 'ios'}>
         Kategorie
       </Text>
-      <View style={styles.grid} accessibilityRole="radiogroup" accessibilityLabel="Kategorie">
+      <View
+        style={styles.grid}
+        accessibilityRole={Platform.OS === 'ios' ? undefined : 'radiogroup'}
+        accessibilityLabel="Kategorie"
+      >
         {CATEGORIES.map((item) => {
           const selected = category === item.key;
           const isNone = item.key === 'uncategorized';
@@ -270,7 +274,7 @@ export default function EntryForm({ onSubmit, saving = false, locked = false }: 
                 isNone && !selected && styles.chipNone,
                 selected && styles.chipSelected,
               ]}
-              accessibilityRole="radio"
+              accessibilityRole={Platform.OS === 'ios' ? 'button' : 'radio'}
               accessibilityState={Platform.OS === 'ios' ? undefined : { checked: selected }}
               accessibilityValue={
                 Platform.OS === 'ios'
@@ -310,7 +314,9 @@ export default function EntryForm({ onSubmit, saving = false, locked = false }: 
         onPress={handleSubmit}
         disabled={saving}
         accessibilityRole="button"
-        accessibilityState={{ busy: saving, disabled: saving }}
+        accessibilityState={
+          Platform.OS === 'ios' ? { disabled: saving } : { busy: saving, disabled: saving }
+        }
       >
         <Text style={styles.buttonText}>
           {saving ? 'Wird gespeichert...' : locked ? 'Anhänge erneut hochladen' : 'Beleg speichern'}
