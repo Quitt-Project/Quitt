@@ -40,6 +40,11 @@ export function formatEntryValue(entry: Entry): { text: string; label: string } 
   return { text: '–', label: 'kein Betrag' };
 }
 
+/** Receipts need a photo. Trips (Strecke) have none by design, so they never miss one. */
+export function isPhotoMissing(entry: Entry): boolean {
+  return entry.kind === 'receipt' && entry.photo_count === 0;
+}
+
 export function filterEntries(
   entries: Entry[],
   year: number,
