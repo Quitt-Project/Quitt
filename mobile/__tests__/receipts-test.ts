@@ -12,6 +12,7 @@ function entry(overrides: Partial<Entry>): Entry {
     distance_km: null,
     days: null,
     created_at: '2026-12-09T10:00:00Z',
+    photo_count: 1,
     ...overrides,
   };
 }

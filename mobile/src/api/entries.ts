@@ -14,6 +14,7 @@ export type Entry = {
   distance_km: number | null;
   days: number | null;
   created_at: string;
+  photo_count: number;
 };
 
 export function createEntry(token: string, data: EntryFormData): Promise<Entry> {

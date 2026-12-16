@@ -250,11 +250,18 @@ export default function Belege() {
               const title = item.note ?? category;
               const meta = item.note ? `${category} · ${date}` : date;
               const value = formatEntryValue(item);
+              const missingPhoto = item.photo_count === 0;
               return (
                 <View
                   style={[styles.row, largeText && styles.stacked]}
                   accessible
-                  accessibilityLabel={[item.note, category, date, value.label]
+                  accessibilityLabel={[
+                    item.note,
+                    category,
+                    date,
+                    value.label,
+                    missingPhoto && 'Foto fehlt',
+                  ]
                     .filter(Boolean)
                     .join(', ')}
                 >
@@ -269,6 +276,20 @@ export default function Belege() {
                     <Text style={styles.rowMeta} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                       {meta}
                     </Text>
+                    {missingPhoto && (
+                      <View style={styles.badge}>
+                        <Ionicons
+                          name="camera-outline"
+                          size={16}
+                          color="#B91C1C"
+                          accessibilityElementsHidden
+                          importantForAccessibility="no"
+                        />
+                        <Text style={styles.badgeText} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                          Foto fehlt
+                        </Text>
+                      </View>
+                    )}
                   </View>
                   <Text style={styles.rowAmount} maxFontSizeMultiplier={MAX_FONT_SCALE}>
                     {value.text}
@@ -449,6 +470,18 @@ const styles = StyleSheet.create({
   rowTitle: { fontSize: 16, fontWeight: '600', color: '#18181B' },
   rowMeta: { fontSize: 14, color: '#52525B' },
   rowAmount: { fontSize: 16, fontWeight: '600', color: '#18181B' },
+  badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 4,
+    marginTop: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderWidth: 2,
+    borderColor: '#B91C1C',
+  },
+  badgeText: { fontSize: 14, fontWeight: '600', color: '#B91C1C' },
   stacked: { flexDirection: 'column', alignItems: 'flex-start', gap: 4 },
   empty: { alignItems: 'center', marginTop: 48, gap: 8, paddingHorizontal: 24 },
   emptyTitle: { fontSize: 18, fontWeight: '600', color: '#18181B', textAlign: 'center' },
