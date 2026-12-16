@@ -9,6 +9,7 @@ from app.dependencies import CurrentUserDependency
 from app.models import Entry, EntryPhoto, User
 from app.photo_storage import delete_photo_file
 from app.schemas.entry import EntryCategory, EntryCreate, EntryResponse, EntryUpdate
+from app.schemas.entry_summary import EntrySummaryResponse
 
 router = APIRouter(
     prefix="/entries",
@@ -134,6 +135,40 @@ def list_entries(
         )
         for entry in entries
     ]
+
+
+@router.get("/summary", response_model=EntrySummaryResponse)
+def get_entries_summary(
+    year: Annotated[int, Query(ge=1900, le=2100)],
+    session: SessionDependency,
+    current_user: CurrentUserDependency,
+):
+    entries = session.exec(
+        select(Entry).where(
+            Entry.user_id == current_user.id,
+            extract("year", Entry.entry_date) == year,
+        )
+    ).all()
+
+    by_category = {
+        "uncategorized": 0,
+        "work_equipment": 0,
+        "literature": 0,
+        "training": 0,
+        "trips": 0,
+        "other": 0,
+    }
+
+    total = 0
+
+    for entry in entries:
+        if entry.amount is not None:
+            by_category[entry.category] += entry.amount
+            total += entry.amount
+
+    return EntrySummaryResponse(
+        total=total, count=len(entries), by_category=by_category
+    )
 
 
 @router.get(
