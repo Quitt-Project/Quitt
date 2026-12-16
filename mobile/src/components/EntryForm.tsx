@@ -208,8 +208,10 @@ export default function EntryForm({ onSubmit, saving = false, locked = false }: 
         </View>
       </Modal>
 
-      <Text style={styles.label}>Kategorie</Text>
-      <View style={styles.grid} accessibilityRole="radiogroup">
+      <Text style={styles.label} accessible={false}>
+        Kategorie
+      </Text>
+      <View style={styles.grid} accessibilityRole="radiogroup" accessibilityLabel="Kategorie">
         {CATEGORIES.map((item) => {
           const selected = category === item.key;
           const isNone = item.key === 'uncategorized';
