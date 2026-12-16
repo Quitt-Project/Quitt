@@ -4,9 +4,15 @@ import { File } from 'expo-file-system';
 
 import { apiRequest } from './client';
 
-export type Entry = EntryFormData & {
+export type Entry = {
   id: number;
   kind: 'receipt' | 'trip';
+  amount: number | null;
+  entry_date: string;
+  category: string;
+  note: string | null;
+  distance_km: number | null;
+  days: number | null;
   created_at: string;
 };
 
@@ -16,6 +22,10 @@ export function createEntry(token: string, data: EntryFormData): Promise<Entry> 
     body: data,
     token,
   });
+}
+
+export function listEntries(token: string): Promise<Entry[]> {
+  return apiRequest<Entry[]>('/entries', { token });
 }
 
 export function uploadPhoto(token: string, entryId: number, attachment: Attachment) {
