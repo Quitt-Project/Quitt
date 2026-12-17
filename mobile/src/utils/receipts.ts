@@ -40,20 +40,9 @@ export function formatEntryValue(entry: Entry): { text: string; label: string } 
   return { text: '–', label: 'kein Betrag' };
 }
 
-export function filterEntries(
-  entries: Entry[],
-  year: number,
-  category: string,
-  search: string,
-): Entry[] {
-  const query = search.trim().toLowerCase();
-  return entries.filter((entry) => {
-    if (Number(entry.entry_date.slice(0, 4)) !== year) return false;
-    if (category !== 'all' && entry.category !== category) return false;
-    if (!query) return true;
-    const label = (CATEGORY_LABELS[entry.category] ?? entry.category).toLowerCase();
-    return (entry.note ?? '').toLowerCase().includes(query) || label.includes(query);
-  });
+/** Receipts need a photo. Trips (Strecke) have none by design, so they never miss one. */
+export function isPhotoMissing(entry: Entry): boolean {
+  return entry.kind === 'receipt' && entry.photo_count === 0;
 }
 
 export function groupedByMonth(entries: Entry[]): Section[] {

@@ -14,6 +14,7 @@ export type Entry = {
   distance_km: number | null;
   days: number | null;
   created_at: string;
+  photo_count: number;
 };
 
 export function createEntry(token: string, data: EntryFormData): Promise<Entry> {
@@ -24,8 +25,21 @@ export function createEntry(token: string, data: EntryFormData): Promise<Entry> 
   });
 }
 
-export function listEntries(token: string): Promise<Entry[]> {
-  return apiRequest<Entry[]>('/entries', { token });
+export type EntryFilters = {
+  year?: number;
+  category?: string;
+  q?: string;
+};
+
+export function listEntries(token: string, filters: EntryFilters = {}): Promise<Entry[]> {
+  const params = new URLSearchParams();
+
+  if (filters.year !== undefined) params.set('year', String(filters.year));
+  if (filters.category) params.set('category', filters.category);
+  if (filters.q) params.set('q', filters.q);
+
+  const query = params.toString();
+  return apiRequest<Entry[]>(query ? `/entries?${query}` : '/entries', { token });
 }
 
 export function uploadPhoto(token: string, entryId: number, attachment: Attachment) {
