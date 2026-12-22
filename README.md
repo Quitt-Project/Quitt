@@ -79,6 +79,25 @@ docker compose run --rm backend alembic upgrade head
 
 Check the new file in `backend/alembic/versions/` before you commit it.
 
+## Demo data
+
+Fill the database with a demo user and 20 receipts and trips from the last 15 months, some with photos:
+
+```bash
+docker compose exec backend python -m app.seed
+```
+
+Then log in to the app with `demo@example.com` and password `demo1234`.
+
+Running it again does not create duplicates: if the demo user already exists, nothing changes. It only runs when `APP_ENV` is `development`.
+
+To start over with an empty database, delete the volumes and start again (this deletes all data and photos):
+
+```bash
+docker compose down -v
+docker compose up -d
+```
+
 ## Formatting the backend
 
 Format the backend code before you commit. CI fails if it is unformatted:
